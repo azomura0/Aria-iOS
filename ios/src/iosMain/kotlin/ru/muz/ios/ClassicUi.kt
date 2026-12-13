@@ -37,79 +37,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.muz.text.tracksLabel
-import ru.muz.theme.AppPalette
+import ru.muz.ui.SharedTrackRow
+import ru.muz.ui.SharedWaveCard
 import org.jetbrains.skia.Image as SkiaImage
-
-internal fun classicDarkScheme(): ColorScheme {
-    val p = AppPalette.generate(0xFFFFD33D.toInt(), dark = true)
-    fun c(value: Int) = Color(value)
-    return darkColorScheme(
-        primary = c(p.primary), onPrimary = c(p.onPrimary),
-        primaryContainer = c(p.primaryContainer), onPrimaryContainer = c(p.onPrimaryContainer),
-        inversePrimary = c(p.inversePrimary),
-        secondary = c(p.secondary), onSecondary = c(p.onSecondary),
-        secondaryContainer = c(p.secondaryContainer), onSecondaryContainer = c(p.onSecondaryContainer),
-        tertiary = c(p.tertiary), onTertiary = c(p.onTertiary),
-        tertiaryContainer = c(p.tertiaryContainer), onTertiaryContainer = c(p.onTertiaryContainer),
-        background = c(p.background), onBackground = c(p.onBackground),
-        surface = c(p.surface), onSurface = c(p.onSurface),
-        surfaceVariant = c(p.surfaceVariant), onSurfaceVariant = c(p.onSurfaceVariant),
-        surfaceTint = c(p.surfaceTint), inverseSurface = c(p.inverseSurface), inverseOnSurface = c(p.inverseOnSurface),
-        error = c(p.error), onError = c(p.onError), errorContainer = c(p.errorContainer), onErrorContainer = c(p.onErrorContainer),
-        outline = c(p.outline), outlineVariant = c(p.outlineVariant),
-        surfaceBright = c(p.surfaceBright), surfaceDim = c(p.surfaceDim),
-        surfaceContainer = c(p.surfaceContainer), surfaceContainerHigh = c(p.surfaceContainerHigh),
-        surfaceContainerHighest = c(p.surfaceContainerHighest), surfaceContainerLow = c(p.surfaceContainerLow),
-        surfaceContainerLowest = c(p.surfaceContainerLowest),
-    )
-}
-
-@Composable
-internal fun AriaHeader(title: String, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 4.dp)) {
-            Text(title, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.SemiBold)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        actions()
-    }
-}
-
-@Composable
-internal fun AriaSection(title: String) {
-    Text(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
-        fontSize = 20.sp, fontWeight = FontWeight.Bold)
-}
 
 @Composable
 internal fun WaveCard(count: Int, onPlay: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(22.dp)).background(scheme.surfaceVariant)
-            .clickable(onClick = onPlay).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(60.dp).clip(RoundedCornerShape(17.dp)).background(scheme.primary.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center) {
-            WaveGlyph(Modifier.size(32.dp), scheme.primary)
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("Моя волна", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(
-                if (count > 0) "${tracksLabel(count)} по вашему вкусу" else "Персональный поток по вашей истории",
-                Modifier.padding(top = 3.dp), color = scheme.onSurfaceVariant, fontSize = 13.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.Rounded.PlayArrow, "Слушать", Modifier.size(30.dp), tint = scheme.primary)
-    }
+    SharedWaveCard(
+        title = "Моя волна",
+        subtitle = if (count > 0) "${tracksLabel(count)} по вашему вкусу" else "Персональный поток по вашей истории",
+        onClick = onPlay,
+        waveIcon = { WaveGlyph(Modifier.size(32.dp), scheme.primary) },
+        playIcon = { Icon(Icons.Rounded.PlayArrow, "Слушать", Modifier.size(30.dp), tint = scheme.primary) },
+    )
 }
 
 @Composable
@@ -157,27 +98,24 @@ internal fun AriaArtwork(cover: String?, modifier: Modifier, corner: Dp, pixels:
 internal fun AriaTrackRow(track: Track, current: Boolean, compact: Boolean, onPlay: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().background(if (current) scheme.primary.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(onClick = onPlay).padding(horizontal = 20.dp, vertical = if (compact) 5.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AriaArtwork(track.cover, Modifier.size(if (compact) 46.dp else 56.dp), 11.dp, 200)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(track.title, color = if (current) scheme.primary else scheme.onSurface,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(track.artist, track.album).joinToString(" • "), color = scheme.onSurfaceVariant,
-                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (current) WaveGlyph(Modifier.size(18.dp, 16.dp), scheme.primary)
-        else Text(formatTime(track.duration), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-        Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Ещё", tint = scheme.onSurfaceVariant) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Воспроизвести") }, onClick = { menu = false; onPlay() })
+    SharedTrackRow(
+        title = track.title,
+        subtitle = listOfNotNull(track.artist, track.album).joinToString(" • "),
+        duration = formatTime(track.duration),
+        current = current,
+        compact = compact,
+        artwork = { AriaArtwork(track.cover, it, 11.dp, 200) },
+        playing = { WaveGlyph(Modifier.size(18.dp, 16.dp), scheme.primary) },
+        more = {
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Ещё", tint = scheme.onSurfaceVariant) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Воспроизвести") }, onClick = { menu = false; onPlay() })
+                }
             }
-        }
-    }
+        },
+        onClick = onPlay,
+    )
 }
 
 @Composable

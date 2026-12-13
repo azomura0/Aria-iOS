@@ -71,13 +71,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.muz.auth.TokenInput
 import ru.muz.lyrics.Lyrics
+import ru.muz.ui.SharedScreenHeader
+import ru.muz.ui.SharedSectionTitle
+import ru.muz.ui.staticScheme
 
 private enum class Page { Home, Library, Search }
 
 @Composable
 internal fun Aria(platform: Platform) {
     var token by remember { mutableStateOf(platform.readToken().orEmpty()) }
-    MaterialTheme(colorScheme = remember { classicDarkScheme() }) {
+    MaterialTheme(colorScheme = remember { staticScheme(0xFFFFD33D.toInt(), dark = true) }) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (token.isEmpty()) {
                 Login(platform) { token = it }
@@ -385,11 +388,13 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
                         Page.Library -> if (playlist == null) "Ваши треки и плейлисты" else null
                         Page.Search -> null
                     }
-                    AriaHeader(title, subtitle) {
-                        if (page == Page.Home) IconButton(onClick = { refresh++ }, enabled = !loading) {
-                            Icon(Icons.Rounded.Refresh, "Обновить")
+                    SharedScreenHeader(title, subtitle) {
+                        Row {
+                            if (page == Page.Home) IconButton(onClick = { refresh++ }, enabled = !loading) {
+                                Icon(Icons.Rounded.Refresh, "Обновить")
+                            }
+                            IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Rounded.Settings, "Настройки") }
                         }
-                        IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Rounded.Settings, "Настройки") }
                     }
                 }
                 if (page == Page.Library) {
@@ -427,12 +432,12 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
                 }
                 if (page == Page.Home) {
                     item { WaveCard(wave.size) { if (wave.isEmpty()) refresh++ else play(wave, wave.first()) } }
-                    if (recent.isNotEmpty()) item { AriaSection("Недавно добавленное") }
+                    if (recent.isNotEmpty()) item { SharedSectionTitle("Недавно добавленное") }
                     items(recent.take(12), key = { "recent:${it.id}" }) { song ->
                         AriaTrackRow(song, track?.id == song.id, compact = false) { play(recent, song) }
                     }
                     if (homePlaylists.isNotEmpty()) {
-                        item { AriaSection("Ваши плейлисты") }
+                        item { SharedSectionTitle("Ваши плейлисты") }
                         item {
                             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 items(homePlaylists.take(20), key = { "${it.owner}:${it.id}" }) { item ->
@@ -441,7 +446,7 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
                             }
                         }
                     }
-                    if (chart.isNotEmpty()) item { AriaSection("Чарт Яндекс Музыки") }
+                    if (chart.isNotEmpty()) item { SharedSectionTitle("Чарт Яндекс Музыки") }
                     items(chart.take(20), key = { "chart:${it.id}" }) { song ->
                         AriaTrackRow(song, track?.id == song.id, compact = false) { play(chart, song) }
                     }
@@ -453,7 +458,7 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
                             }
                         }
                     }
-                    if (songs.isNotEmpty() && page == Page.Library && playlist == null) item { AriaSection("Треки") }
+                    if (songs.isNotEmpty() && page == Page.Library && playlist == null) item { SharedSectionTitle("Треки") }
                     items(songs, key = { it.id }) { song ->
                         AriaTrackRow(song, track?.id == song.id, compact = true) { play(songs, song) }
                     }

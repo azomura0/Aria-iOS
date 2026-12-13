@@ -6,6 +6,8 @@ plugins {
 }
 
 android {
+    sourceSets.named("main") { java.srcDir("src/main/shared/kotlin") }
+
     namespace = "ru.muz"
     compileSdk = 35
 

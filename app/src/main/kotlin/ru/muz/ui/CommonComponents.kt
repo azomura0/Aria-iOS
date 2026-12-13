@@ -62,7 +62,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
@@ -279,30 +278,7 @@ internal fun FitText(
     letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,
 ) {
-    val tint = color.takeOrElse { androidx.compose.material3.LocalContentColor.current }
-    val style = androidx.compose.material3.LocalTextStyle.current.merge(
-        androidx.compose.ui.text.TextStyle(
-            color = tint,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            lineHeight = lineHeight,
-            letterSpacing = letterSpacing,
-            textAlign = textAlign ?: androidx.compose.ui.text.style.TextAlign.Unspecified,
-        ),
-    )
-    androidx.compose.foundation.text.BasicText(
-        text = ru.muz.i18n.I18n.t(text),
-        modifier = modifier,
-        style = style,
-        overflow = TextOverflow.Ellipsis,
-        softWrap = false,
-        maxLines = 1,
-        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-            minFontSize = minFontSize,
-            maxFontSize = fontSize,
-            stepSize = 0.5.sp,
-        ),
-    )
+    SharedFitText(ru.muz.i18n.I18n.t(text), fontSize, minFontSize, modifier, color, fontWeight, lineHeight, letterSpacing, textAlign)
 }
 
 @Composable
@@ -311,19 +287,15 @@ internal fun ScreenHeader(
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = if (LocalNavMenu.current != null) 6.dp else 20.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavMenuButton()
-        Column(Modifier.weight(1f).padding(end = 4.dp)) {
-            FitText(title, fontSize = 28.sp, minFontSize = 20.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.SemiBold)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = SoftText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        action?.invoke()
-    }
+    val navigation: (@Composable () -> Unit)? = if (LocalNavMenu.current != null) {
+        { NavMenuButton() }
+    } else null
+    SharedScreenHeader(
+        ru.muz.i18n.I18n.t(title),
+        subtitle?.let { ru.muz.i18n.I18n.t(it) },
+        navigation = navigation,
+        action = action,
+    )
 }
 
 @Composable
@@ -499,49 +471,24 @@ internal fun CompactPlayer(
 
 @Composable
 internal fun MyWaveCard(trackCount: Int = 0, subtitle: String = "", onTune: (() -> Unit)? = null, onClick: () -> Unit) {
-    val corners = LocalCornerRadiusScale.current
     val glass = LocalAppStyle.current == ru.muz.settings.AppStyle.GLASS
-    val cardShape = RoundedCornerShape(if (glass) 28.dp else 22.dp * corners)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
-            .pressScale(0.98f)
-            .clip(cardShape)
-            .background(if (glass) MaterialTheme.colorScheme.surface.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surfaceVariant)
-            .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.16f), cardShape) else Modifier)
-            .clickable(onClick = onClick).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(60.dp).clip(RoundedCornerShape(17.dp * corners))
-                .background(Accent.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.GraphicEq, null, tint = Accent, modifier = Modifier.size(32.dp))
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(
-                "Моя волна",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                subtitle.ifBlank { if (trackCount > 0) "${ru.muz.text.tracksLabel(trackCount)} по вашему вкусу" else "Персональный поток по вашей истории" },
-                color = SoftText,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
-        if (onTune != null) {
-            androidx.compose.material3.IconButton(onClick = onTune) {
+    SharedWaveCard(
+        title = ru.muz.i18n.I18n.t("Моя волна"),
+        subtitle = ru.muz.i18n.I18n.t(subtitle.ifBlank {
+            if (trackCount > 0) "${ru.muz.text.tracksLabel(trackCount)} по вашему вкусу" else "Персональный поток по вашей истории"
+        }),
+        cornerScale = LocalCornerRadiusScale.current,
+        glass = glass,
+        motion = Modifier.pressScale(0.98f),
+        onClick = onClick,
+        waveIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = Accent, modifier = Modifier.size(32.dp)) },
+        tune = if (onTune != null) {
+            { androidx.compose.material3.IconButton(onClick = onTune) {
                 Icon(Icons.Rounded.Tune, "Настроить волну", tint = SoftText)
-            }
-        }
-        Icon(Icons.Rounded.PlayArrow, "Слушать", tint = Accent, modifier = Modifier.size(30.dp))
-    }
+            } }
+        } else null,
+        playIcon = { Icon(Icons.Rounded.PlayArrow, "Слушать", tint = Accent, modifier = Modifier.size(30.dp)) },
+    )
 }
 
 @Composable
@@ -724,47 +671,24 @@ internal fun TrackRow(
     onMore: (YandexClient.Track) -> Unit = {},
     onClick: () -> Unit,
 ) {
-    val scale = scalePercent.coerceIn(80, 125) / 100f
-    val artSize = (if (compact) 46.dp else 56.dp) * scale
     val nowPlaying = LocalNowPlaying.current
     val current = nowPlaying.matches(value.id)
     val playable = LocalPlayableIds.current?.contains(value.id.substringBefore(':')) ?: true
-    Row(
-        Modifier.fillMaxWidth().then(if (playable) Modifier else Modifier.graphicsLayer { alpha = 0.4f })
-            .then(if (current) Modifier.background(Accent.copy(alpha = 0.08f)) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = (if (compact) 5.dp else 8.dp) * scale),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Artwork(value.coverUrl, Modifier.size(artSize), 11.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
-                value.title,
-                color = if (current) Accent else MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value.explicit) ExplicitBadge(Modifier.padding(end = 6.dp))
-                Text(
-                    listOf(if (value.ugc) "Ваш файл" else "", value.artist, value.album)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • "),
-                    color = SoftText,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (current) {
-            NowPlayingBars(nowPlaying.isPlaying, Modifier.size(width = 18.dp, height = 16.dp))
-        } else {
-            Text(formatDuration(value.durationMs), color = SoftText, fontSize = 12.sp, maxLines = 1)
-        }
-        IconButton(onClick = { onMore(value) }) { Icon(Icons.Rounded.MoreVert, "Ещё", tint = SoftText) }
-    }
+    SharedTrackRow(
+        title = ru.muz.i18n.I18n.t(value.title),
+        subtitle = listOf(if (value.ugc) ru.muz.i18n.I18n.t("Ваш файл") else "", value.artist, value.album)
+            .filter { it.isNotBlank() }.joinToString(" • "),
+        duration = formatDuration(value.durationMs),
+        current = current,
+        compact = compact,
+        scale = scalePercent.coerceIn(80, 125) / 100f,
+        modifier = if (playable) Modifier else Modifier.graphicsLayer { alpha = 0.4f },
+        artwork = { Artwork(value.coverUrl, it, 11.dp) },
+        badge = if (value.explicit) { { ExplicitBadge(Modifier.padding(end = 6.dp)) } } else null,
+        playing = { NowPlayingBars(nowPlaying.isPlaying, Modifier.size(width = 18.dp, height = 16.dp)) },
+        more = { IconButton(onClick = { onMore(value) }) { Icon(Icons.Rounded.MoreVert, "Ещё", tint = SoftText) } },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -802,13 +726,7 @@ internal fun CollectionHero(count: Int, onClick: () -> Unit) {
 
 @Composable
 internal fun SectionTitle(value: String) {
-    Text(
-        value,
-        fontSize = 19.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.2).sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
-    )
+    SharedSectionTitle(ru.muz.i18n.I18n.t(value))
 }
 
 @Composable

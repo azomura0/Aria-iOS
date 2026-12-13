@@ -4,20 +4,6 @@ plugins {
     id("org.jetbrains.compose") version "1.9.3"
 }
 
-val sharedSources = tasks.register<Sync>("syncSharedAriaSources") {
-    from("../app/src/main/kotlin") {
-        include(
-            "ru/muz/auth/TokenInput.kt",
-            "ru/muz/lyrics/LrcParser.kt",
-            "ru/muz/lyrics/Lyrics.kt",
-            "ru/muz/theme/AppPalette.kt",
-            "ru/muz/theme/ColorMath.kt",
-            "ru/muz/text/RussianPlural.kt",
-        )
-    }
-    into(layout.buildDirectory.dir("generated/aria"))
-}
-
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
@@ -28,7 +14,7 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin.srcDir(sharedSources)
+            kotlin.srcDir("../app/src/main/shared/kotlin")
             dependencies {
                 implementation(compose.foundation)
                 implementation(compose.material3)

@@ -7,12 +7,7 @@ on:
       - "ios/**"
       - "gradle/wrapper/**"
       - "gradlew"
-      - "app/src/main/kotlin/ru/muz/auth/TokenInput.kt"
-      - "app/src/main/kotlin/ru/muz/lyrics/LrcParser.kt"
-      - "app/src/main/kotlin/ru/muz/lyrics/Lyrics.kt"
-      - "app/src/main/kotlin/ru/muz/theme/AppPalette.kt"
-      - "app/src/main/kotlin/ru/muz/theme/ColorMath.kt"
-      - "app/src/main/kotlin/ru/muz/text/RussianPlural.kt"
+      - "app/src/main/shared/kotlin/**"
       - ".github/workflows/ios.yml"
 
 permissions:
