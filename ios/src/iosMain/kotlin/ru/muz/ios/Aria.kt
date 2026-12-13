@@ -74,6 +74,8 @@ import ru.muz.lyrics.Lyrics
 import ru.muz.ui.SharedScreenHeader
 import ru.muz.ui.SharedSectionTitle
 import ru.muz.ui.staticScheme
+import ru.muz.ui.sharedHomeSections
+import ru.muz.settings.HomeSection
 
 private enum class Page { Home, Library, Search }
 
@@ -431,25 +433,15 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
                     }
                 }
                 if (page == Page.Home) {
-                    item { WaveCard(wave.size) { if (wave.isEmpty()) refresh++ else play(wave, wave.first()) } }
-                    if (recent.isNotEmpty()) item { SharedSectionTitle("Недавно добавленное") }
-                    items(recent.take(12), key = { "recent:${it.id}" }) { song ->
-                        AriaTrackRow(song, track?.id == song.id, compact = false) { play(recent, song) }
-                    }
-                    if (homePlaylists.isNotEmpty()) {
-                        item { SharedSectionTitle("Ваши плейлисты") }
-                        item {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                items(homePlaylists.take(20), key = { "${it.owner}:${it.id}" }) { item ->
-                                    AriaPlaylistCard(item) { openPlaylist(item) }
-                                }
-                            }
-                        }
-                    }
-                    if (chart.isNotEmpty()) item { SharedSectionTitle("Чарт Яндекс Музыки") }
-                    items(chart.take(20), key = { "chart:${it.id}" }) { song ->
-                        AriaTrackRow(song, track?.id == song.id, compact = false) { play(chart, song) }
-                    }
+                    sharedHomeSections(
+                        HomeSection.entries, recent, chart, homePlaylists,
+                        trackId = { it.id }, playlistId = { "${it.owner}:${it.id}" },
+                        translate = { it },
+                        wave = { WaveCard(wave.size) { if (wave.isEmpty()) refresh++ else play(wave, wave.first()) } },
+                        recentTrack = { _, song -> AriaTrackRow(song, track?.id == song.id, compact = false) { play(recent, song) } },
+                        chartTrack = { _, song -> AriaTrackRow(song, track?.id == song.id, compact = false) { play(chart, song) } },
+                        playlistCard = { item -> AriaPlaylistCard(item) { openPlaylist(item) } },
+                    )
                 } else {
                     if (playlists.isNotEmpty()) item {
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

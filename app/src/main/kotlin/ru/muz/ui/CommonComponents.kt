@@ -420,52 +420,34 @@ internal fun CompactPlayer(
         )
             .then(swipeModifier).clickable(onClick = onClick),
     ) {
-        Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayerCrossfade(state.coverUrl, Modifier.size(48.dp).playerArtworkTransition(state.mediaId, state.coverUrl)) { url -> Artwork(url, Modifier.fillMaxSize(), 10.dp) }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(
-                    state.title,
-                    modifier = Modifier.trackMarquee(),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    state.artist,
-                    color = SoftText,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (LocalMiniPrevious.current) {
-                IconButton(onClick = onPrevious) {
-                    Icon(Icons.Rounded.SkipPrevious, "Предыдущий")
+        SharedCompactPlayerBody(
+            title = ru.muz.i18n.I18n.t(state.title),
+            artist = ru.muz.i18n.I18n.t(state.artist),
+            progress = if (showProgress) progress else null,
+            titleModifier = Modifier.trackMarquee(),
+            artwork = { modifier ->
+                PlayerCrossfade(state.coverUrl, modifier.playerArtworkTransition(state.mediaId, state.coverUrl)) { url ->
+                    Artwork(url, Modifier.fillMaxSize(), 10.dp)
                 }
-            }
-            val miniAccent = tint?.let { Color(ru.muz.theme.ColorMath.playerAccent(it.toArgb(), AppBackground.toArgb())) } ?: PlayerAccent
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalPlayerAccent provides miniAccent,
-                LocalOnPlayerAccent provides Color(ru.muz.theme.ColorMath.contentColorFor(miniAccent.toArgb())),
-            ) {
-                PlayerPlayButton(state, onPlayPause, Modifier.size(48.dp), compact = true)
-            }
-            IconButton(onClick = onNext) {
-                Icon(Icons.Rounded.SkipNext, "Следующий")
-            }
-        }
-        if (showProgress) {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
-            ) {
-                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Accent))
-            }
-            Box(Modifier.height(4.dp))
-        }
+            },
+            buttons = {
+                if (LocalMiniPrevious.current) {
+                    IconButton(onClick = onPrevious) {
+                        Icon(Icons.Rounded.SkipPrevious, "Предыдущий")
+                    }
+                }
+                val miniAccent = tint?.let { Color(ru.muz.theme.ColorMath.playerAccent(it.toArgb(), AppBackground.toArgb())) } ?: PlayerAccent
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPlayerAccent provides miniAccent,
+                    LocalOnPlayerAccent provides Color(ru.muz.theme.ColorMath.contentColorFor(miniAccent.toArgb())),
+                ) {
+                    PlayerPlayButton(state, onPlayPause, Modifier.size(48.dp), compact = true)
+                }
+                IconButton(onClick = onNext) {
+                    Icon(Icons.Rounded.SkipNext, "Следующий")
+                }
+            },
+        )
     }
 }
 

@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.muz.text.tracksLabel
 import ru.muz.ui.SharedTrackRow
+import ru.muz.ui.SharedCompactPlayerBody
 import ru.muz.ui.SharedWaveCard
 import org.jetbrains.skia.Image as SkiaImage
 
@@ -165,22 +166,17 @@ internal fun AriaMiniPlayer(track: Track, position: Double, playing: Boolean, on
             .clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHighest)
             .clickable(onClick = onOpen),
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AriaArtwork(track.cover, Modifier.size(48.dp), 10.dp, 200)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(track.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, color = scheme.onSurfaceVariant, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            AriaPlayButton(playing, Modifier.size(48.dp), onToggle)
-            SkipButton(true, hasNext, onNext)
-        }
         val progress = if (track.duration > 0) (position / track.duration).toFloat().coerceIn(0f, 1f) else 0f
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(2.dp).clip(CircleShape)
-            .background(scheme.onSurface.copy(alpha = 0.14f))) {
-            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(scheme.primary))
-        }
-        Spacer(Modifier.height(4.dp))
+        SharedCompactPlayerBody(
+            title = track.title,
+            artist = track.artist,
+            progress = progress,
+            artwork = { AriaArtwork(track.cover, it, 10.dp, 200) },
+            buttons = {
+                AriaPlayButton(playing, Modifier.size(48.dp), onToggle)
+                SkipButton(true, hasNext, onNext)
+            },
+        )
     }
 }
 

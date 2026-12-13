@@ -15,7 +15,6 @@ enum class PlayShape { CIRCLE, SQUIRCLE, SQUARE, COOKIE }
 enum class AppStyle { CLASSIC, MATERIAL_YOU, GLASS, MINIMAL }
 enum class SeekStyle { LINE, WAVY, CAPSULE, HAIRLINE }
 enum class DoubleTapAction { LIKE, PLAY_PAUSE, NEXT }
-enum class HomeSection { WAVE, RECENT, PLAYLISTS, CHART }
 enum class AppTab { HOME, LIBRARY, SEARCH, STATS, ARIA_WAVE }
 enum class AppFont { SYSTEM, SANS, SERIF, MONO, CONDENSED }
 enum class PlayerLayout { COVER_FIRST, CONTROLS_FIRST }

@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.muz.settings.HomeSection
 
 @Composable
 internal fun SharedFitText(
@@ -162,5 +167,88 @@ internal fun SharedTrackRow(
         if (current) playing()
         else Text(duration, color = scheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
         more()
+    }
+}
+
+internal fun <Track, Playlist> LazyListScope.sharedHomeSections(
+    sections: List<HomeSection>,
+    liked: List<Track>,
+    chart: List<Track>,
+    playlists: List<Playlist>,
+    trackId: (Track) -> String,
+    playlistId: (Playlist) -> String,
+    translate: (String) -> String,
+    wave: @Composable () -> Unit,
+    recentTrack: @Composable (Int, Track) -> Unit,
+    chartTrack: @Composable (Int, Track) -> Unit,
+    playlistCard: @Composable (Playlist) -> Unit,
+) {
+    sections.forEach { section ->
+        when (section) {
+            HomeSection.WAVE -> item(key = "home-wave") { wave() }
+            HomeSection.RECENT -> {
+                if (liked.isNotEmpty()) item(key = "home-recent-title") {
+                    SharedSectionTitle(translate("Недавно добавленное"))
+                }
+                itemsIndexed(liked.take(12), key = { _, track -> "recent-${trackId(track)}" }) { index, track ->
+                    recentTrack(index, track)
+                }
+            }
+            HomeSection.PLAYLISTS -> if (playlists.isNotEmpty()) {
+                item(key = "home-playlists-title") {
+                    SharedSectionTitle(translate("Ваши плейлисты"))
+                }
+                item(key = "home-playlists") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(playlists.take(20), key = { "home-pl-${playlistId(it)}" }) { playlistCard(it) }
+                    }
+                }
+            }
+            HomeSection.CHART -> {
+                if (chart.isNotEmpty()) item(key = "home-chart-title") {
+                    SharedSectionTitle(translate("Чарт Яндекс Музыки"))
+                }
+                itemsIndexed(chart.take(20), key = { _, track -> "chart-${trackId(track)}" }) { index, track ->
+                    chartTrack(index, track)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SharedCompactPlayerBody(
+    title: String,
+    artist: String,
+    progress: Float?,
+    artwork: @Composable (Modifier) -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
+    titleModifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        artwork(Modifier.size(48.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, modifier = titleModifier, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(artist, color = scheme.onSurfaceVariant, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        buttons()
+    }
+    if (progress != null) {
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
+                .background(scheme.onSurface.copy(alpha = 0.14f)),
+        ) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(scheme.primary))
+        }
+        Box(Modifier.height(4.dp))
     }
 }

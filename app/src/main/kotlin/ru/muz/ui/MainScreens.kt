@@ -337,34 +337,15 @@ private fun HomeScreen(
         if (sections.isEmpty()) {
             item { EmptyHint("Все блоки главной скрыты. Включить их можно в «Настройки → Главная и вкладки»") }
         }
-        sections.forEach { section ->
-            when (section) {
-                HomeSection.WAVE -> item(key = "home-wave") { MyWaveCard(wave.size, waveSubtitle, onWaveSettings, if (wave.isEmpty()) onRefresh else onPlayWave) }
-                HomeSection.RECENT -> {
-                    if (liked.isNotEmpty()) item(key = "home-recent-title") { SectionTitle("Недавно добавленное") }
-                    itemsIndexed(liked.take(12), key = { _, it -> "recent-${it.id}" }) { index, track ->
-                        TrackRow(track, compact = false, onMore = onTrackMore) { onPlay(index) }
-                    }
-                }
-                HomeSection.PLAYLISTS -> if (playlists.isNotEmpty()) {
-                    item(key = "home-playlists-title") { SectionTitle("Ваши плейлисты") }
-                    item(key = "home-playlists") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(playlists.take(20), key = { "home-pl-${it.id}" }) { PlaylistCard(it, onPlaylist, onPlaylistMore) }
-                        }
-                    }
-                }
-                HomeSection.CHART -> {
-                    if (chart.isNotEmpty()) item(key = "home-chart-title") { SectionTitle("Чарт Яндекс Музыки") }
-                    itemsIndexed(chart.take(20), key = { _, it -> "chart-${it.id}" }) { index, track ->
-                        TrackRow(track, compact = false, onMore = onTrackMore) { onPlayChart(index) }
-                    }
-                }
-            }
-        }
+        sharedHomeSections(
+            sections, liked, chart, playlists,
+            trackId = { it.id }, playlistId = { it.id },
+            translate = ru.muz.i18n.I18n::t,
+            wave = { MyWaveCard(wave.size, waveSubtitle, onWaveSettings, if (wave.isEmpty()) onRefresh else onPlayWave) },
+            recentTrack = { index, track -> TrackRow(track, compact = false, onMore = onTrackMore) { onPlay(index) } },
+            chartTrack = { index, track -> TrackRow(track, compact = false, onMore = onTrackMore) { onPlayChart(index) } },
+            playlistCard = { PlaylistCard(it, onPlaylist, onPlaylistMore) },
+        )
     }
 }
 
