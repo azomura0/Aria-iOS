@@ -46,6 +46,8 @@ jobs:
           xcodebuild -project AriaIOS.xcodeproj -scheme AriaIOS -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          plist=build/xcode/Build/Products/Release-iphoneos/Aria.app/Info.plist
+          test "$(plutil -extract CADisableMinimumFrameDurationOnPhone raw -expect bool -o - "$plist")" = true
           mkdir -p build/ipa/Payload
           ditto build/xcode/Build/Products/Release-iphoneos/Aria.app build/ipa/Payload/Aria.app
           cd build/ipa

@@ -11,6 +11,7 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Aria
+        CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
     settings:
