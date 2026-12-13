@@ -14,11 +14,15 @@
 
 ## Сборка
 
-Откройте **Actions → iOS IPA → Run workflow** и выберите ветку с iOS-кодом. При изменении iOS-кода в основной ветке сборка запускается автоматически. После завершения скачайте артефакт **Aria-iOS-unsigned** и извлеките **Aria-iOS.ipa**.
+Откройте **Actions → iOS IPA → Run workflow** и выберите ветку с iOS-кодом. При изменении iOS-кода в основной ветке сборка запускается автоматически. После успешной сборки основной ветки IPA появится в [Releases](../../releases/latest). Его также можно скачать как артефакт **Aria-iOS-unsigned** из запуска Actions.
 
 Workflow собирает только ARM64 для iPhone, кэширует зависимости Gradle и Kotlin/Native и ограничивает работу macOS-раннера 30 минутами. Для CI секреты Apple не нужны.
 
 ## Установка с Windows
+
+Для установки напрямую с ПК подключите iPhone по USB, перетащите IPA в [Sideloadly для Windows](https://sideloadly.io/), укажите свою Apple Account и нажмите **Start**. Бесплатная подпись действует семь дней, Sideloadly умеет обновлять её автоматически.
+
+Для установки через AltStore Classic
 
 1. Установите [AltServer и AltStore Classic по инструкции для Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
 2. Передайте скачанный IPA в приложение «Файлы» на iPhone. В AltStore откройте **My Apps**, нажмите **+** и выберите этот IPA.
