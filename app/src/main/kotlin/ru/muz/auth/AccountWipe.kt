@@ -17,6 +17,7 @@ import ru.muz.scrobble.ScrobbleStore
 import ru.muz.scrobble.ScrobbleWorker
 import ru.muz.settings.AppPreferences
 import ru.muz.stats.ListeningStats
+import ru.muz.stats.shared
 import ru.muz.widget.WidgetUpdater
 import ru.muz.yandex.AccountCache
 import ru.muz.yandex.LibrarySnapshotStore

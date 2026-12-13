@@ -22,6 +22,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 final class IOSPlatform: NSObject, Platform {
     private let player = AVPlayer()
+    private var preferredRate: Float = 1
     private let tokenQuery: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "Aria iOS",
@@ -98,11 +99,24 @@ final class IOSPlatform: NSObject, Platform {
         guard player.currentItem != nil else { return }
         if playing {
             try? AVAudioSession.sharedInstance().setActive(true)
-            player.play()
+            player.playImmediately(atRate: preferredRate)
         } else {
             player.pause()
         }
-        updateNowPlaying(position: position(), rate: playing ? 1 : 0)
+        updateNowPlaying(position: position(), rate: playing ? Double(preferredRate) : 0)
+    }
+
+    func setSpeed(speed: Double) {
+        preferredRate = Float(speed)
+        if player.rate > 0 { player.rate = preferredRate }
+    }
+
+    func shareText(text: String) {
+        guard let sceneWindow = UIApplication.shared.windows.first(where: { $0.isKeyWindow }),
+              let controller = sceneWindow.rootViewController else { return }
+        let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = controller.view
+        controller.present(sheet, animated: true)
     }
 
     func isPlaying() -> Bool { player.rate > 0 }

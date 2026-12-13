@@ -41,8 +41,8 @@ fun formatDuration(ms: Long): String {
     val minutes = (totalSeconds / 60) % 60
     val hours = totalSeconds / 3600
     return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
+        "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
     } else {
-        "%d:%02d".format(minutes, seconds)
+        "$minutes:${seconds.toString().padStart(2, '0')}"
     }
 }

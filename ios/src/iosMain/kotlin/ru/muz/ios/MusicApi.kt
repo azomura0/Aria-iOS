@@ -97,6 +97,25 @@ internal class MusicApi(private val token: String, private val platform: Platfor
         get("users/${playlist.owner}/playlists/${playlist.id}")
             .objectOrNull()?.array("tracks").orEmpty().toTracks()
 
+    suspend fun tracks(ids: List<String>): List<Track> {
+        if (ids.isEmpty()) return emptyList()
+        val response = privateClient.submitForm(
+            "https://api.music.yandex.net/tracks",
+            formParameters = Parameters.build { ids.forEach { append("track-ids", it) } },
+        ) { authorize() }
+        val values = response.result().arrayOrEmpty().toTracks().associateBy { it.id }
+        return ids.mapNotNull(values::get)
+    }
+
+    suspend fun setLiked(id: String, liked: Boolean) {
+        val uid = account().first
+        val operation = if (liked) "add-multiple" else "remove"
+        privateClient.submitForm(
+            "https://api.music.yandex.net/users/$uid/likes/tracks/$operation",
+            formParameters = Parameters.build { append("track-ids", id) },
+        ) { authorize() }.checkedBody()
+    }
+
     suspend fun stream(track: Track): String {
         val candidates = get("tracks/${track.id}/download-info").arrayOrEmpty()
             .mapNotNull { it.objectOrNull() }.filter { it.string("preview") != "true" }

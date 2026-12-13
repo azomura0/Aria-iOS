@@ -6,7 +6,10 @@ targets:
   AriaIOS:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      - path: ../app/src/main/assets/i18n/en.json
+        buildPhase: resources
     info:
       path: Generated/Info.plist
       properties:

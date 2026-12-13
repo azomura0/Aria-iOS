@@ -4,17 +4,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
-enum class KaraokeFillStyle {
-    SOLID,
-    SOFT_GLOW,
-    WORD_PULSE,
-}
-
-enum class KaraokeDirection {
-    HORIZONTAL,
-    VERTICAL,
-}
-
 data class LyricsSettings(
     val fontSize: TextUnit = 29.sp,
     val lineHeight: TextUnit = 40.sp,

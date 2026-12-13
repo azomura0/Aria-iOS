@@ -15,6 +15,8 @@ interface Platform {
     fun ended(): Boolean
     fun seek(seconds: Double)
     fun stopAudio()
+    fun setSpeed(speed: Double)
+    fun shareText(text: String)
 }
 
 fun makeAriaController(platform: Platform) = ComposeUIViewController {

@@ -135,12 +135,12 @@ fun LyricsScreen(
                         .then(
                             when {
                                 onLongPressLine != null -> Modifier.combinedClickable(
-                                    onClickLabel = ru.muz.i18n.I18n.t("Перейти к строке"),
-                                    onLongClickLabel = ru.muz.i18n.I18n.t("Создать цитату"),
+                                    onClickLabel = ru.muz.ui.tr("Перейти к строке"),
+                                    onLongClickLabel = ru.muz.ui.tr("Создать цитату"),
                                     onClick = { if (settings.tapToSeek && lyrics.synced) { following = true; onSeek(line.startMs) } },
                                     onLongClick = { onLongPressLine(index) },
                                 )
-                                settings.tapToSeek && lyrics.synced -> Modifier.clickable(onClickLabel = ru.muz.i18n.I18n.t("Перейти к строке")) { following = true; onSeek(line.startMs) }
+                                settings.tapToSeek && lyrics.synced -> Modifier.clickable(onClickLabel = ru.muz.ui.tr("Перейти к строке")) { following = true; onSeek(line.startMs) }
                                 else -> Modifier
                             }
                         ),

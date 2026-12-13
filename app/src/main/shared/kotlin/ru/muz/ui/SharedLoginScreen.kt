@@ -1,0 +1,262 @@
+package ru.muz.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ru.muz.auth.TokenInput
+
+@Composable
+internal fun SharedLoginScreen(
+    busy: Boolean,
+    message: String,
+    onConnect: (String) -> Unit,
+    language: String,
+    onLanguage: (String) -> Unit,
+    open: (String) -> Unit,
+    clipboard: () -> String?,
+    logo: @Composable (Modifier) -> Unit,
+    cornerScale: Float = 1f,
+    loading: @Composable (Modifier) -> Unit,
+) {
+    var raw by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    var showOther by remember { mutableStateOf(false) }
+    val token = TokenInput.extract(raw)
+    val extracted = raw.contains("access_token=") && token.isNotBlank()
+    fun paste() { clipboard()?.let { raw = it } }
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            LanguageChips(language, onLanguage)
+        }
+        Spacer(Modifier.height(18.dp))
+        logo(Modifier.size(84.dp))
+        Spacer(Modifier.height(18.dp))
+        Text("Aria", fontSize = 40.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.SemiBold)
+        Text("Клиент Яндекс Музыки с текстами песен", color = SoftText, fontSize = 15.sp)
+        Spacer(Modifier.height(26.dp))
+        Feature(Icons.Rounded.Lyrics, "Текст по словам", "Строка заливается, пока её поют, дальние строки размыты")
+        Feature(Icons.Rounded.GraphicEq, "Моя волна, чарт и офлайн", "Сохранённое играет и без сети")
+        Feature(Icons.Rounded.Palette, "Всё под себя", "Стили, цвета, жесты, эквалайзер")
+        Spacer(Modifier.height(28.dp))
+        Text("Вход по токену", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Токен это ключ к вашему аккаунту Яндекс Музыки. Получить его можно за минуту, шаги ниже.",
+            color = SoftText,
+            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+        )
+        run {
+        Column {
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = raw,
+            onValueChange = { raw = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Токен или адрес со страницы Яндекса") },
+            singleLine = true,
+            visualTransformation = if (visible || raw.startsWith("http")) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (!busy) onConnect(token) }),
+            trailingIcon = {
+                Row {
+                    if (raw.isNotEmpty()) {
+                        IconButton(onClick = { visible = !visible }) {
+                            Icon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (visible) "Скрыть" else "Показать")
+                        }
+                    } else {
+                        IconButton(onClick = ::paste) { Icon(Icons.Rounded.ContentPaste, "Вставить") }
+                    }
+                }
+            },
+            shape = RoundedCornerShape(16.dp * cornerScale),
+        )
+        if (extracted) {
+            Text("Токен найден в адресе", color = Accent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+        }
+        Button(
+            onClick = { onConnect(token) },
+            enabled = !busy && token.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp),
+        ) {
+            if (busy) {
+                loading(Modifier.size(28.dp))
+            } else {
+                Text("Войти по токену", fontWeight = FontWeight.Bold)
+            }
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = SoftText, modifier = Modifier.padding(top = 12.dp))
+        }
+
+        Spacer(Modifier.height(28.dp))
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp * cornerScale))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(18.dp),
+        ) {
+            Text("Как получить токен", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            GuideStep(1, "Откройте страницу входа Яндекса и войдите в свой аккаунт, как обычно.") {
+                FilledTonalButton(onClick = { open(TokenInput.OAUTH_URL) }, modifier = Modifier.padding(top = 8.dp)) {
+                    Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Открыть страницу входа")
+                }
+            }
+            GuideStep(2, "После входа браузер перейдёт на адрес вида music.yandex.ru/#access_token=… Быстро скопируйте этот адрес целиком, пока страница не обновилась.")
+            GuideStep(3, "Вернитесь сюда и нажмите «Вставить» в поле выше. Aria сама достанет токен из адреса.")
+            Row(
+                Modifier.fillMaxWidth().padding(top = 14.dp).clickable { showOther = !showOther },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Не получается? Другие способы", color = Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(if (showOther) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Accent)
+            }
+            if (showOther) {
+                Text(
+                    "Есть готовые помощники, которые показывают токен сразу после входа:",
+                    color = SoftText,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                GuideLink("Приложение Yandex Music Token для Android") { open(TokenInput.ANDROID_APP) }
+                GuideLink("Расширение для Chrome") { open(TokenInput.EXTENSION_CHROME) }
+                GuideLink("Расширение для Firefox") { open(TokenInput.EXTENSION_FIREFOX) }
+            }
+            TextButton(onClick = { open(TokenInput.GUIDE_URL) }, modifier = Modifier.padding(top = 6.dp)) {
+                Icon(Icons.Rounded.MenuBook, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Подробная инструкция")
+            }
+        }
+        }
+        }
+        Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.Lock, null, tint = SoftText, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+            Text(
+                "Токен хранится зашифрованно только на этом телефоне и отправляется только в Яндекс. Пароль Aria не видит и не спрашивает.",
+                color = SoftText,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Feature(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(text, color = SoftText, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun LanguageChips(selected: String, onSelect: (String) -> Unit) {
+    val current = selected
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)).padding(3.dp),
+    ) {
+        listOf("ru" to "RU", "en" to "EN").forEach { (code, label) ->
+            val active = current == code
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (active) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(code) }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                androidx.compose.material3.Text(label, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideStep(number: Int, text: String, extra: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape).background(Accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$number", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Black, fontSize = 13.sp)
+        }
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(text, fontSize = 14.sp)
+            extra?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun GuideLink(title: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.OpenInNew, null, tint = SoftText, modifier = Modifier.size(18.dp))
+    }
+}

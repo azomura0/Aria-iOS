@@ -68,6 +68,7 @@ import ru.muz.yandex.YandexClient
 import ru.muz.yandex.LibrarySnapshotStore
 import ru.muz.download.TrackTransfer
 import ru.muz.stats.ListeningStats
+import ru.muz.stats.shared
 import ru.muz.stats.ListeningStatsSnapshot
 
 internal enum class MainTab(val title: String) {

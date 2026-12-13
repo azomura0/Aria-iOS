@@ -58,81 +58,6 @@ import ru.muz.player.PlayerState
 import ru.muz.theme.ColorMath
 
 @Composable
-internal fun MovingCoverBackground(tint: Color, strength: Float, modifier: Modifier = Modifier, pulse: Float = 0f, playing: Boolean = true) {
-    val base = AppBackground
-    val dark = base.luminance() < 0.4f
-    val argb = tint.toArgb()
-    val hsl = ColorMath.hsl(argb)
-    val second = Color(ColorMath.fromHsl(hsl[0] + 32f, (hsl[1] * 0.9f).coerceIn(0f, 1f), (hsl[2] * 0.72f).coerceIn(0.08f, 0.9f)))
-    val third = Color(ColorMath.fromHsl(hsl[0] - 24f, (hsl[1] * 0.75f).coerceIn(0f, 1f), (hsl[2] * 1.05f).coerceIn(0.1f, 0.9f)))
-    val ground = Color(ColorMath.blend(base.toArgb(), argb, if (dark) 0.24f * strength else 0.17f * strength))
-    val reduce = LocalReduceMotion.current
-    val phase = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(reduce, playing) {
-        if (!reduce && playing) {
-            var previous = 0L
-            while (true) {
-                androidx.compose.runtime.withFrameNanos { now ->
-                    if (previous != 0L) phase.floatValue = (phase.floatValue + (now - previous).coerceAtMost(50_000_000L) / 22_000_000_000f) % 1f
-                    previous = now
-                }
-            }
-        }
-    }
-    val energy = rememberAudioEnergy(pulse > 0f && !reduce)
-    Canvas(modifier.fillMaxSize()) {
-        val beat = energy.value * pulse
-        drawRect(ground)
-        val w = size.width
-        val h = size.height
-        val t = phase.floatValue * 2f * PI.toFloat()
-        val blobs = listOf(
-            Triple(tint, Offset(w * (0.25f + 0.18f * cos(t)), h * (0.18f + 0.1f * sin(t * 2f))), 0.95f),
-            Triple(second, Offset(w * (0.8f + 0.15f * sin(t + 1.3f)), h * (0.45f + 0.14f * cos(t + 0.4f))), 0.85f),
-            Triple(third, Offset(w * (0.35f + 0.2f * sin(t * 0.7f + 2f)), h * (0.85f + 0.08f * cos(t + 2.2f))), 0.75f),
-        )
-        blobs.forEach { (color, center, k) ->
-            val radius = maxOf(w, h) * 0.62f * (1f + 0.14f * beat)
-            drawCircle(
-                Brush.radialGradient(listOf(color.copy(alpha = ((if (dark) 0.62f else 0.42f) * strength * k * (1f + 0.5f * beat)).coerceAtMost(1f)), Color.Transparent), center, radius),
-                radius = radius,
-                center = center,
-            )
-        }
-        drawRect(if (dark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.18f))
-    }
-}
-
-private fun Color.luminance(): Float = (0.2126f * red + 0.7152f * green + 0.0722f * blue)
-
-@Composable
-internal fun UnifiedPlayerHeader(
-    lyrics: Boolean,
-    sleepLabel: String?,
-    onBack: () -> Unit,
-    onMore: () -> Unit,
-    onCancelSleep: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) { Icon(Icons.Rounded.ExpandMore, "Свернуть") }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                PlayerCrossfade(lyrics) { showing ->
-                    Text(if (showing) "Текст песни" else "Сейчас играет", fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-                androidx.compose.animation.AnimatedVisibility(sleepLabel != null) {
-                    SleepBadge(sleepLabel.orEmpty(), onCancelSleep)
-                }
-            }
-            IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreHoriz, "Ещё") }
-        }
-    }
-}
-
-@Composable
 internal fun LyricsTrackStrip(
     state: PlayerState,
     liked: Boolean,
@@ -186,53 +111,9 @@ internal fun ModernLyricsDock(
     accentControls: Boolean = false,
     backdrop: GlassBackdrop? = null,
 ) {
-    val style = LocalAppStyle.current
-    val material = style == ru.muz.settings.AppStyle.MATERIAL_YOU
-    val minimal = style == ru.muz.settings.AppStyle.MINIMAL
-    val shape = RoundedCornerShape(if (minimal) 0.dp else if (material) 24.dp else 32.dp)
-    val panel = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
-        .then(
-            if (backdrop != null) Modifier.glass(backdrop, shape, corner = 32.dp)
-            else if (minimal) Modifier.background(AppBackground)
-            else if (material) Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            else Modifier.shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.22f))
-                .clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)),
-        )
-        .padding(horizontal = 14.dp, vertical = 8.dp)
-    Column(panel) {
-        TransportLayout(
-            { PlaybackTimeline(state, onSeek, remaining = true, label = label) },
-            { PlayerTransport(state, onPlayPause, onPrevious, onNext, onShuffle, onRepeat, accented = accentControls || !lyricsActive) },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            DockIcon(Icons.Rounded.Lyrics, "Текст", active = lyricsActive, onClick = onLyrics)
-            DockIcon(Icons.Rounded.Image, "Обложка", active = !lyricsActive, onClick = onCover)
-            DockIcon(Icons.Rounded.QueueMusic, "Очередь", active = false, onClick = onQueue)
-        }
-    }
-}
-
-@Composable
-private fun DockIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, active: Boolean, onClick: () -> Unit) {
-    val background by androidx.compose.animation.animateColorAsState(
-        if (active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0f),
-        tween(playerTransitionDuration(220)),
-        label = "dock-icon",
-    )
-    val tint by androidx.compose.animation.animateColorAsState(
-        if (active) MaterialTheme.colorScheme.onSurface else SoftText,
-        tween(playerTransitionDuration(220)),
-        label = "dock-tint",
-    )
-    Box(
-        Modifier.size(44.dp).clip(CircleShape)
-            .background(background)
-            .semantics { selected = active }
-            .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, title, tint = tint, modifier = Modifier.size(22.dp))
-    }
+    SharedModernLyricsDock(state, label, onPlayPause, onPrevious, onNext, onSeek, onCover, onQueue,
+        lyricsActive, onLyrics, onShuffle, onRepeat, accentControls,
+        glass = if (backdrop != null) { { modifier, shape -> modifier.glass(backdrop, shape, corner = 32.dp) } } else null)
 }
 
 @Composable
@@ -265,14 +146,4 @@ internal fun DockOverlay(visible: Boolean, modifier: Modifier, onShow: () -> Uni
             }
         }
     }
-}
-
-@Composable
-internal fun SleepBadge(label: String, onCancel: () -> Unit) {
-    Text(
-        "$label  ×", color = PlayerAccent, fontSize = 12.sp, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(PlayerAccent.copy(alpha = 0.12f))
-            .clickable(onClickLabel = tr("Отключить таймер сна"), onClick = onCancel)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
 }

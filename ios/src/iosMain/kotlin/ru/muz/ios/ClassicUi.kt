@@ -129,35 +129,6 @@ internal fun AriaPlaylistCard(playlist: Playlist, onOpen: () -> Unit) {
 }
 
 @Composable
-internal fun AriaTabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("Главная", "Коллекция", "Поиск")
-    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Favorite, Icons.Rounded.Search)
-    val scheme = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth().background(scheme.surfaceContainer).height(72.dp)) {
-        val tabWidth = maxWidth / labels.size
-        val pillX by animateDpAsState(tabWidth * selected + (tabWidth - 56.dp) / 2, label = "tab")
-        Box(Modifier.offset(x = pillX, y = 10.dp).size(56.dp, 32.dp).clip(CircleShape).background(scheme.secondaryContainer))
-        Row(Modifier.fillMaxSize()) {
-            labels.forEachIndexed { index, label ->
-                val selectedTab = selected == index
-                val color = if (selectedTab) scheme.primary else scheme.onSurfaceVariant
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().selectable(selectedTab, role = Role.Tab) { onSelect(index) }
-                        .padding(top = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
-                        Icon(icons[index], contentDescription = null, Modifier.size(24.dp), tint = color)
-                    }
-                    Text(label, Modifier.padding(top = 3.dp), color = color, fontSize = 12.sp,
-                        fontWeight = if (selectedTab) FontWeight.SemiBold else FontWeight.Medium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun AriaMiniPlayer(track: Track, position: Double, playing: Boolean, onOpen: () -> Unit,
                             onToggle: () -> Unit, onNext: () -> Unit, hasNext: Boolean) {
     val scheme = MaterialTheme.colorScheme
@@ -220,7 +191,7 @@ internal fun formatTime(seconds: Double): String {
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 @Composable
-internal fun LoginArtwork() {
+internal fun LoginArtwork(modifier: Modifier) {
     androidx.compose.ui.viewinterop.UIKitView(
         factory = {
             platform.UIKit.UIImageView().apply {
@@ -228,6 +199,6 @@ internal fun LoginArtwork() {
                 contentMode = platform.UIKit.UIViewContentMode.UIViewContentModeScaleAspectFit
             }
         },
-        modifier = Modifier.size(84.dp),
+        modifier = modifier,
     )
 }

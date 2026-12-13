@@ -1,6 +1,5 @@
 package ru.muz.lyrics
 
-import android.os.Build
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -90,7 +89,7 @@ internal fun FlowLyricsScreen(
     }
     LaunchedEffect(discontinuity) { following = true }
     val reduceMotion = ru.muz.ui.LocalReduceMotion.current
-    val canBlur = settings.blurDistant && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (following || !settings.sharpOnScroll)
+    val canBlur = settings.blurDistant && supportsLyricsBlur() && (following || !settings.sharpOnScroll)
     var shift by remember { mutableFloatStateOf(0f) }
     var elapsed by remember { mutableFloatStateOf(10_000f) }
     var waveFrom by remember { mutableIntStateOf(0) }
@@ -190,8 +189,8 @@ internal fun FlowLyricsScreen(
                             .then(
                                 if (lyrics.synced && (settings.tapToSeek || onLongPressLine != null)) {
                                     Modifier.combinedClickable(
-                                        onClickLabel = ru.muz.i18n.I18n.t("Перейти к строке"),
-                                        onLongClickLabel = ru.muz.i18n.I18n.t("Создать цитату"),
+                                        onClickLabel = ru.muz.ui.tr("Перейти к строке"),
+                                        onLongClickLabel = ru.muz.ui.tr("Создать цитату"),
                                         onClick = { if (settings.tapToSeek) { following = true; onSeek(item.line.startMs) } },
                                         onLongClick = onLongPressLine?.let { { it(item.index) } },
                                     )
