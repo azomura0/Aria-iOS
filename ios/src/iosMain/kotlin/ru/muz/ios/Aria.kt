@@ -333,6 +333,7 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                 position = platform.position()
                 val elapsed = position - previousPosition
                 previousPosition = position
+                if (!playing && counted) latestStats?.flush()
                 if (latestSleep?.let { playbackClock.elapsedNow().inWholeMilliseconds >= it } == true) {
                     sleepUntil = null
                     platform.setPlaying(false)
@@ -346,6 +347,7 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                     stats.addListening((elapsed * 1000).toLong(), current.id, current.title, current.artist)
                 }
                 if (platform.ended()) {
+                    stats?.flush()
                     statSnapshot = stats?.snapshot() ?: ListeningStatsSnapshot()
                     when {
                         latestRepeat == RepeatMode.ONE -> playRequest++
@@ -438,32 +440,37 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                         )
                     }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
-                        val details: @Composable () -> Unit = {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(track.title, fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        val result = optional { api.setLiked(track.id, !liked); true }
-                                        if (result == true) {
-                                            if (liked) likedIds.remove(track.id) else likedIds.add(track.id)
-                                        }
-                                    }
-                                }) {
-                                    Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Мне нравится")
-                                }
+                    fun like() {
+                        scope.launch {
+                            if (optional { api.setLiked(track.id, !liked); true } == true) {
+                                if (liked) likedIds.remove(track.id) else likedIds.add(track.id)
                             }
                         }
-                        if (settings.playerLayout == PlayerLayout.CONTROLS_FIRST) details()
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            AriaArtwork(track.cover, Modifier.fillMaxWidth(settings.playerArtworkPercent / 100f).aspectRatio(1f), 24.dp, 600)
-                        }
-                        if (settings.playerLayout == PlayerLayout.COVER_FIRST) details()
                     }
+                    SharedCoverLayout(
+                        settings, Modifier.weight(1f),
+                        details = { SharedPlayerDetailsHeader(track.title, liked, ::like) {
+                            ru.muz.ui.Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } },
+                        cover = { coverModifier ->
+                            SharedPlayerArtwork(
+                                state, settings.playerArtworkPercent, settings.fullPlayerSwipe,
+                                onSwipeUp = { queueOpen = true },
+                                onSwipeDown = { playerOpen = false; showLyrics = false },
+                                modifier = coverModifier,
+                                onDoubleTap = if (settings.doubleTapLike) {
+                                    { when (settings.doubleTapAction) {
+                                        DoubleTapAction.LIKE -> if (!liked) like()
+                                        DoubleTapAction.PLAY_PAUSE -> togglePlayback()
+                                        DoubleTapAction.NEXT -> if (index < queue.lastIndex) index++
+                                    } }
+                                } else null,
+                                showHeart = settings.doubleTapAction == DoubleTapAction.LIKE,
+                                artwork = { url, modifier -> AriaArtwork(url, modifier, 0.dp, 600) },
+                                loading = { MuzLoadingIndicator(it, color = PlayerAccent) },
+                            )
+                        },
+                    )
                 }
                 if (playerError.isNotEmpty()) Text(playerError, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error)
                 SharedModernLyricsDock(

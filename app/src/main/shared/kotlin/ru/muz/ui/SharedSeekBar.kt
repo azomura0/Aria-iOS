@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,14 +28,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
-
-internal data class NowPlaying(val mediaId: String = "", val isPlaying: Boolean = false) {
-    fun matches(trackId: String): Boolean =
-        mediaId.isNotBlank() && trackId.isNotBlank() &&
-            (mediaId == trackId || mediaId.substringBefore(':') == trackId.substringBefore(':'))
-}
-
-internal val LocalNowPlaying = compositionLocalOf { NowPlaying() }
 
 @Composable
 internal fun ThinSeekBar(

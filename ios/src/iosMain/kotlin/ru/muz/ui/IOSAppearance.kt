@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 internal val LocalPlayerDesign = staticCompositionLocalOf { AppSettings() }
+internal val LocalArtworkCornerScale = compositionLocalOf { 1f }
 internal val LocalCornerRadiusScale = compositionLocalOf { 1f }
 internal val LocalAppStyle = compositionLocalOf { AppStyle.CLASSIC }
 internal val LocalPlayShape = compositionLocalOf { PlayShape.CIRCLE }
@@ -41,6 +42,9 @@ internal val SoftText @Composable get() = MaterialTheme.colorScheme.onSurfaceVar
 internal val HyphenatedText @Composable get() = androidx.compose.material3.LocalTextStyle.current.copy(
     hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph,
 )
+
+internal fun <T> followFinger(dragging: Boolean): androidx.compose.animation.core.AnimationSpec<T> =
+    if (dragging) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.72f, stiffness = 420f)
 
 internal val PressSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 700f)
 internal val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -96,3 +100,20 @@ internal fun MuzLoadingIndicator(modifier: Modifier = Modifier, color: Color = A
 
 @Composable
 internal fun NewFeatureBadge(introducedIn: Int) = Unit
+
+@Composable
+internal fun rememberAudioEnergy(active: Boolean): State<Float> {
+    val energy = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(active) {
+        energy.floatValue = 0f
+        if (active) {
+            var start = 0L
+            while (true) withFrameNanos { time ->
+                if (start == 0L) start = time
+                val phase = (time - start) / 1_000_000_000.0 * 4
+                energy.floatValue = (0.25 + 0.18 * kotlin.math.sin(phase)).toFloat()
+            }
+        }
+    }
+    return energy
+}

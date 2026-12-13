@@ -372,35 +372,19 @@ internal fun FullPlayerScreen(
                             }
                             lyricsPages(Modifier.weight(1f).fillMaxWidth().padding(bottom = lyricsInset))
                         }
-                    } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = dockHeight + 8.dp)) {
-                        val scrollable = maxHeight < 360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-                        Column(
-                            Modifier.fillMaxSize().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                                .padding(horizontal = 20.dp),
-                        ) {
-                            if (settings.privateSession) {
-                                Text(
-                                    "Приватный режим: прослушивания не отправляются в музыкальные профили",
-                                    color = SoftText,
-                                    fontSize = 12.sp,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                                )
-                            }
-                            val details: @Composable () -> Unit = {
-                                PlayerDetails(
-                                    state, liked, onPlayPause, onPrevious, onNext, onSeek, like, onShuffle, onRepeat,
-                                    { showQueue = true }, transferBusy, transferMessage, onCopyTransferLog, onDownload, onDownloadCover, onOpenCover,
-                                    onShareLink, onShareFile, onArtist, onCopyArtist, playerTools, onQuote,
-                                    compact = true,
-                                )
-                            }
-                            if (settings.playerLayout == PlayerLayout.CONTROLS_FIRST) details()
+                    } else SharedCoverLayout(settings, bottomInset = dockHeight + 8.dp,
+                        details = {
+                            PlayerDetails(
+                                state, liked, onPlayPause, onPrevious, onNext, onSeek, like, onShuffle, onRepeat,
+                                { showQueue = true }, transferBusy, transferMessage, onCopyTransferLog, onDownload, onDownloadCover, onOpenCover,
+                                onShareLink, onShareFile, onArtist, onCopyArtist, playerTools, onQuote,
+                                compact = true,
+                            )
+                        },
+                        cover = { modifier ->
                             PlayerArtwork(
-                                settingsSwipe = settings.fullPlayerSwipe,
-                                state = state, artworkPercent = settings.playerArtworkPercent,
-                                onSwipeUp = { showQueue = true }, onSwipeDown = onBack,
-                                modifier = if (scrollable) Modifier.height(180.dp) else Modifier.weight(1f),
+                                settingsSwipe = settings.fullPlayerSwipe, state = state, artworkPercent = settings.playerArtworkPercent,
+                                onSwipeUp = { showQueue = true }, onSwipeDown = onBack, modifier = modifier,
                                 onDoubleTap = if (settings.doubleTapLike) ({
                                     when (settings.doubleTapAction) {
                                         ru.muz.settings.DoubleTapAction.LIKE -> if (!liked) like()
@@ -410,9 +394,8 @@ internal fun FullPlayerScreen(
                                 }) else null,
                                 showHeart = settings.doubleTapAction == ru.muz.settings.DoubleTapAction.LIKE,
                             )
-                            if (settings.playerLayout == PlayerLayout.COVER_FIRST) details()
-                        }
-                    }
+                        },
+                    )
                 }
             } else {
                 PlayerHeader(showLyrics, state, onBack, onToggleView, onArtist, sleepLabel) { tools.onSleep(0) }
@@ -896,130 +879,17 @@ private fun StandardPlayer(
 
 @Composable
 private fun PlayerArtwork(
-    state: PlayerState,
-    artworkPercent: Int,
-    settingsSwipe: Boolean,
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
-    modifier: Modifier = Modifier,
-    onDoubleTap: (() -> Unit)? = null,
-    showHeart: Boolean = true,
+    state: PlayerState, artworkPercent: Int, settingsSwipe: Boolean, onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit, modifier: Modifier = Modifier, onDoubleTap: (() -> Unit)? = null, showHeart: Boolean = true,
 ) {
-    val reduceMotion = LocalReduceMotion.current
-    val artworkScale by androidx.compose.animation.core.animateFloatAsState(
-        if (state.isPlaying || state.playWhenReady) 1f else 0.955f,
-        tween(playerTransitionDuration(420), easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "artwork-playback-scale",
+    SharedPlayerArtwork(state, artworkPercent, settingsSwipe, onSwipeUp, onSwipeDown, modifier, onDoubleTap, showHeart,
+        artwork = { url, artModifier -> Artwork(url, artModifier, 0.dp) },
+        transition = { it.playerArtworkTransition(state.mediaId, state.coverUrl) },
+        video = { url -> LocalClip.current?.let { clip ->
+            if (url == state.coverUrl) androidx.compose.runtime.key(clip, state.mediaId) { CoverLoop(clip, state.isPlaying) }
+        } },
+        loading = { MorphLoading(it, PlayerAccent) },
     )
-    var verticalDrag by remember(state.mediaId) { mutableFloatStateOf(0f) }
-    var hearts by remember { mutableStateOf(0) }
-    val heart = remember { androidx.compose.animation.core.Animatable(0f) }
-    val heartDuration = playerTransitionDuration(700)
-    LaunchedEffect(hearts) {
-        if (hearts == 0) return@LaunchedEffect
-        heart.snapTo(0f)
-        heart.animateTo(1f, tween(heartDuration))
-    }
-    val doubleTap = if (onDoubleTap != null) {
-        Modifier.pointerInput(state.mediaId) {
-            detectTapGestures(onDoubleTap = {
-                if (showHeart) hearts++
-                onDoubleTap()
-            })
-        }
-    } else Modifier
-    val artworkOffset by animateDpAsState(
-        targetValue = (if (reduceMotion) 0f else verticalDrag / 5f).coerceIn(-34f, 34f).dp,
-        animationSpec = followFinger(verticalDrag != 0f),
-        label = "artwork-vertical-swipe",
-    )
-    val gesture = if (settingsSwipe) {
-        Modifier.pointerInput(state.mediaId) {
-            detectVerticalDragGestures(
-                onDragStart = { verticalDrag = 0f },
-                onVerticalDrag = { change, amount -> change.consume(); verticalDrag += amount },
-                onDragEnd = {
-                    when {
-                        verticalDrag < -48.dp.toPx() -> onSwipeUp()
-                        verticalDrag > 48.dp.toPx() -> onSwipeDown()
-                    }
-                    verticalDrag = 0f
-                },
-                onDragCancel = { verticalDrag = 0f },
-            )
-        }
-    } else Modifier
-    val radius = when (LocalAppStyle.current) {
-        ru.muz.settings.AppStyle.GLASS -> 32.dp
-        ru.muz.settings.AppStyle.MATERIAL_YOU -> 44.dp
-        ru.muz.settings.AppStyle.MINIMAL -> 6.dp
-        else -> 26.dp
-    }
-    val drift = LocalPlayerDesign.current.driftArtwork && state.isPlaying && !reduceMotion && LocalPlayerTransitions.current
-    val zoom = if (drift) {
-        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "artwork-drift")
-        transition.animateFloat(1f, 1.075f, androidx.compose.animation.core.infiniteRepeatable(
-            tween(animationDuration(9000)), androidx.compose.animation.core.RepeatMode.Reverse), label = "artwork-zoom")
-    } else null
-    val corner = radius * LocalArtworkCornerScale.current * LocalCornerRadiusScale.current
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.fillMaxWidth().offset(y = artworkOffset).graphicsLayer {
-            alpha = if (reduceMotion) 1f else 1f - (abs(verticalDrag) / 850f).coerceIn(0f, 0.16f)
-            scaleX = if (reduceMotion) 1f else 1f - (abs(verticalDrag) / 6000f).coerceIn(0f, 0.035f)
-            scaleY = scaleX
-        }.then(gesture),
-        contentAlignment = Alignment.Center,
-    ) {
-        val wanted = maxWidth * (artworkPercent / 110f).coerceIn(0.63f, 1f)
-        val side = if (maxHeight.value.isFinite() && maxHeight > 0.dp) minOf(wanted, maxHeight - 12.dp).coerceAtLeast(96.dp) else wanted
-        PlayerCrossfade(state.coverUrl,
-            Modifier.size(side).playerArtworkTransition(state.mediaId, state.coverUrl).then(doubleTap),
-        ) { url -> Box(Modifier.fillMaxSize().graphicsLayer {
-            scaleX = artworkScale; scaleY = artworkScale
-            shadowElevation = 18.dp.toPx()
-            shape = RoundedCornerShape(corner)
-            clip = true
-        }) {
-            Artwork(url, Modifier.fillMaxSize().graphicsLayer {
-                scaleX = zoom?.value ?: 1f
-                scaleY = scaleX
-            }, 0.dp)
-            LocalClip.current?.let { clip ->
-                if (url == state.coverUrl) androidx.compose.runtime.key(clip, state.mediaId) {
-                    CoverLoop(clip, state.isPlaying)
-                }
-            }
-        } }
-        if (heart.value in 0.001f..0.999f) {
-            val k = heart.value
-            androidx.compose.foundation.Canvas(Modifier.size(176.dp)) {
-                repeat(10) { i ->
-                    val angle = i * kotlin.math.PI / 5
-                    val distance = size.minDimension * (0.23f + 0.25f * k)
-                    drawCircle(Color.White.copy(alpha = 1f - k), (2f + i % 3).dp.toPx() * (1f - k),
-                        center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat()) * distance)
-                }
-            }
-            Icon(
-                Icons.Rounded.Favorite,
-                null,
-                tint = Color.White.copy(alpha = (1f - k) * 0.95f),
-                modifier = Modifier.size(110.dp).graphicsLayer {
-                    val sc = 0.6f + 0.6f * kotlin.math.sin(k * kotlin.math.PI.toFloat() * 0.6f)
-                    scaleX = sc
-                    scaleY = sc
-                },
-            )
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = state.isBuffering,
-            enter = androidx.compose.animation.fadeIn(tween(playerTransitionDuration(180))),
-            exit = androidx.compose.animation.fadeOut(tween(playerTransitionDuration(180))),
-        ) {
-            Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)), contentAlignment = Alignment.Center) {
-                MorphLoading(Modifier.size(40.dp), PlayerAccent)
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1050,20 +920,8 @@ private fun PlayerDetails(
     compact: Boolean = false,
 ) {
     Column {
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                PlayerCrossfade(state.title) { title ->
-                    Text(title, fontSize = 24.sp, lineHeight = 29.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                ArtistCreditLine(state.artist, onArtist, onCopyArtist)
-            }
-            IconButton(onClick = onLike) {
-                Icon(
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    "Нравится",
-                    tint = if (liked) PlayerAccent else MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        SharedPlayerDetailsHeader(state.title, liked, onLike) {
+            ArtistCreditLine(state.artist, onArtist, onCopyArtist)
         }
         PlaybackErrorBanner(state.error)
         if (!compact) {
