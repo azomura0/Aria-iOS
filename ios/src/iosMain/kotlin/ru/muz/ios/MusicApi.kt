@@ -2,6 +2,7 @@ package ru.muz.ios
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -23,8 +24,11 @@ import platform.Foundation.timeIntervalSince1970
 import ru.muz.lyrics.LrcParser
 import ru.muz.lyrics.Lyrics
 
-internal data class Track(val id: String, val title: String, val artist: String, val duration: Double)
-internal data class Playlist(val id: String, val title: String, val owner: String)
+internal data class Track(
+    val id: String, val title: String, val artist: String, val duration: Double,
+    val cover: String?, val album: String?,
+)
+internal data class Playlist(val id: String, val title: String, val owner: String, val cover: String?)
 
 internal class MusicApi(private val token: String, private val platform: Platform) {
     suspend fun account(): Pair<String, String> {
@@ -82,7 +86,11 @@ internal class MusicApi(private val token: String, private val platform: Platfor
         get("users/$uid/playlists/list").arrayOrEmpty().mapNotNull { item ->
             val data = item.objectOrNull() ?: return@mapNotNull null
             val kind = data.string("kind") ?: return@mapNotNull null
-            Playlist(kind, data.string("title") ?: "Плейлист", data.obj("owner")?.string("uid") ?: uid)
+            Playlist(
+                kind, data.string("title") ?: "Плейлист", data.obj("owner")?.string("uid") ?: uid,
+                artworkUrl(data.obj("cover")?.string("uri") ?: data.obj("cover")?.array("itemsUri")
+                    ?.firstOrNull()?.let { (it as? JsonPrimitive)?.content }),
+            )
         }
 
     suspend fun playlist(playlist: Playlist): List<Track> =
@@ -199,5 +207,28 @@ private fun List<JsonElement>.toTracks(): List<Track> = mapNotNull { item ->
     val title = track.string("title") ?: return@mapNotNull null
     val artist = track.array("artists").orEmpty().mapNotNull { it.objectOrNull()?.string("name") }
         .joinToString(", ").ifBlank { "Неизвестный исполнитель" }
-    Track(id, title, artist, (track.string("durationMs")?.toDoubleOrNull() ?: 0.0) / 1000)
+    val album = track.array("albums")?.firstOrNull().objectOrNull()
+    Track(
+        id, title, artist, (track.string("durationMs")?.toDoubleOrNull() ?: 0.0) / 1000,
+        artworkUrl(track.string("coverUri") ?: album?.string("coverUri")), album?.string("title"),
+    )
 }.distinctBy { it.id }
+
+
+private fun artworkUrl(uri: String?): String? {
+    val value = uri?.takeUnless { it.isBlank() } ?: return null
+    val https = when {
+        value.startsWith("https://") -> value
+        value.startsWith("http://") -> "https://" + value.removePrefix("http://")
+        else -> "https://" + value.removePrefix("//")
+    }
+    return https.replace("%%", "600x600")
+}
+
+private val artworkClient = HttpClient(Darwin)
+
+internal suspend fun artworkBytes(url: String): ByteArray {
+    val response = artworkClient.get(url)
+    check(response.status.value in 200..299)
+    return response.body()
+}

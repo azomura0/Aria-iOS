@@ -6,7 +6,14 @@ plugins {
 
 val sharedSources = tasks.register<Sync>("syncSharedAriaSources") {
     from("../app/src/main/kotlin") {
-        include("ru/muz/auth/TokenInput.kt", "ru/muz/lyrics/LrcParser.kt", "ru/muz/lyrics/Lyrics.kt")
+        include(
+            "ru/muz/auth/TokenInput.kt",
+            "ru/muz/lyrics/LrcParser.kt",
+            "ru/muz/lyrics/Lyrics.kt",
+            "ru/muz/theme/AppPalette.kt",
+            "ru/muz/theme/ColorMath.kt",
+            "ru/muz/text/RussianPlural.kt",
+        )
     }
     into(layout.buildDirectory.dir("generated/aria"))
 }
@@ -25,6 +32,7 @@ kotlin {
             dependencies {
                 implementation(compose.foundation)
                 implementation(compose.material3)
+                implementation("org.jetbrains.compose.material:material-icons-core:1.7.3")
                 implementation(compose.ui)
                 implementation("io.ktor:ktor-client-core:3.3.2")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

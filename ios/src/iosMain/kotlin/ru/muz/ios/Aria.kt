@@ -1,6 +1,17 @@
 package ru.muz.ios
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +28,16 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -35,7 +52,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
@@ -44,24 +60,24 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.VisualTransformation
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.muz.auth.TokenInput
 import ru.muz.lyrics.Lyrics
 
-private enum class Page(val title: String, val glyph: String) {
-    Home("Главная", "♫"), Library("Коллекция", "♥"), Search("Поиск", "⌕")
-}
+private enum class Page { Home, Library, Search }
 
 @Composable
 internal fun Aria(platform: Platform) {
     var token by remember { mutableStateOf(platform.readToken().orEmpty()) }
-    MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(
-        primary = Color(0xFFC9AEFF),
-        background = Color(0xFF151219),
-        surface = Color(0xFF201B26)
-    )) {
+    MaterialTheme(colorScheme = remember { classicDarkScheme() }) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (token.isEmpty()) {
                 Login(platform) { token = it }
@@ -86,49 +102,95 @@ private fun Login(platform: Platform, onLogin: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
+    var visible by remember { mutableStateOf(false) }
+    val extracted = TokenInput.extract(input)
+    fun connect() {
+        if (loading) return
+        if (!TokenInput.looksValid(extracted)) {
+            message = "Вставьте токен или адрес страницы после входа."
+            return
+        }
+        scope.launch {
+            loading = true
+            message = ""
+            try {
+                MusicApi(extracted, platform).account()
+                if (!platform.writeToken(extracted)) error("Не удалось сохранить токен в Keychain")
+                onLogin(extracted)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = error.displayMessage()
+            } finally {
+                loading = false
+            }
+        }
+    }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.Center
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
     ) {
-        Text("Aria", style = MaterialTheme.typography.displayLarge)
-        Text("Неофициальный iOS-форк Aria для Яндекс Музыки")
-        TextButton(onClick = { uriHandler.openUri(TokenInput.OAUTH_URL) }) { Text("Открыть вход в Яндекс") }
+        Spacer(Modifier.height(18.dp))
+        LoginArtwork()
+        Spacer(Modifier.height(18.dp))
+        Text("Aria", fontSize = 40.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.SemiBold)
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        Text("Клиент Яндекс Музыки с текстами песен", color = soft, fontSize = 15.sp)
+        Spacer(Modifier.height(26.dp))
+        LoginFeature("♫", "Текст по словам", "Строка подсвечивается, пока её поют")
+        LoginFeature("≋", "Моя волна и чарт", "Слушайте персональный поток и популярные треки")
+        LoginFeature("♥", "Ваша коллекция", "Любимые треки и плейлисты")
+        Spacer(Modifier.height(28.dp))
+        Text("Вход по токену", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Токен это ключ к вашему аккаунту Яндекс Музыки. Получить его можно за минуту, шаги ниже.",
+            color = soft, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
         OutlinedTextField(
             input, { input = it }, Modifier.fillMaxWidth(),
-            label = { Text("Токен OAuth или URL после входа") },
+            label = { Text("Токен или адрес со страницы Яндекса") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation()
-        )
-        Button(enabled = !loading, onClick = {
-            val value = TokenInput.extract(input)
-            if (!TokenInput.looksValid(value)) {
-                message = "Вставьте токен или адрес страницы после входа."
-                return@Button
-            }
-            scope.launch {
-                loading = true
-                message = ""
-                try {
-                    MusicApi(value, platform).account()
-                    if (!platform.writeToken(value)) error("Не удалось сохранить токен в Keychain")
-                    onLogin(value)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    message = error.displayMessage()
-                } finally {
-                    loading = false
+            shape = RoundedCornerShape(16.dp),
+            visualTransformation = if (visible || input.startsWith("http")) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { connect() }),
+            trailingIcon = {
+                if (input.isNotEmpty()) TextButton(onClick = { visible = !visible }) {
+                    Text(if (visible) "Скрыть" else "Показать")
                 }
-            }
-        }) { Text(if (loading) "Проверяем…" else "Войти") }
-        if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+            },
+        )
+        if (input.contains("access_token=") && extracted.isNotBlank()) {
+            Text("Токен найден в адресе", Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+        }
+        Button(onClick = ::connect, enabled = !loading && extracted.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
+            else Text("Войти по токену", fontWeight = FontWeight.Bold)
+        }
+        if (message.isNotEmpty()) Text(message, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error)
+        Column(
+            Modifier.fillMaxWidth().padding(top = 28.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp)).padding(18.dp),
+        ) {
+            Text("Как получить токен", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("1. Откройте страницу входа Яндекса и войдите в свой аккаунт.", Modifier.padding(top = 12.dp), color = soft)
+            FilledTonalButton(onClick = { uriHandler.openUri(TokenInput.OAUTH_URL) }) { Text("Открыть страницу входа") }
+            Text("2. После входа скопируйте адрес страницы, содержащий access_token.", Modifier.padding(top = 10.dp), color = soft)
+            Text("3. Вернитесь сюда и вставьте адрес в поле выше.", Modifier.padding(top = 10.dp), color = soft)
+        }
     }
 }
 
 @Composable
 private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
     var page by remember { mutableStateOf(Page.Home) }
-    var source by remember { mutableStateOf("wave") }
+    var source by remember { mutableStateOf("liked") }
+    var accountName by remember { mutableStateOf<String?>(null) }
+    var wave by remember { mutableStateOf(emptyList<Track>()) }
+    var recent by remember { mutableStateOf(emptyList<Track>()) }
+    var chart by remember { mutableStateOf(emptyList<Track>()) }
+    var homePlaylists by remember { mutableStateOf(emptyList<Playlist>()) }
+    var playerOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var playlist by remember { mutableStateOf<Playlist?>(null) }
     var searchText by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -155,7 +217,21 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
         loading = true
         try {
             when (page) {
-                Page.Home -> songs = if (source == "wave") api.wave() else api.chart()
+                Page.Home -> coroutineScope {
+                    val account = async { optional { api.account() } }
+                    val waveResult = async { optional { api.wave() } }
+                    val chartResult = async { optional { api.chart() } }
+                    val likes = async { account.await()?.let { optional { api.liked(it.first) } } }
+                    val lists = async { account.await()?.let { optional { api.playlists(it.first) } } }
+                    accountName = account.await()?.second
+                    wave = waveResult.await().orEmpty()
+                    chart = chartResult.await().orEmpty()
+                    homePlaylists = lists.await().orEmpty()
+                    recent = likes.await().orEmpty()
+                    if (wave.isEmpty() && chart.isEmpty() && recent.isEmpty() && homePlaylists.isEmpty()) {
+                        listError = "Не удалось загрузить рекомендации"
+                    }
+                }
                 Page.Library -> {
                     val selected = playlist
                     when {
@@ -217,144 +293,214 @@ private fun Music(api: MusicApi, platform: Platform, signOut: () -> Boolean) {
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Aria", style = MaterialTheme.typography.headlineMedium)
-            TextButton(onClick = {
-                if (!signOut()) listError = "Не удалось удалить токен из Keychain"
-            }) { Text("Выйти") }
-        }
+    fun play(tracks: List<Track>, song: Track?) {
+        if (song == null) return
+        queue = tracks
+        index = tracks.indexOf(song)
+        playRequest++
+    }
+    fun togglePlayback() {
+        if (playerError.isNotEmpty() || platform.ended()) playRequest++
+        else platform.setPlaying(!playing)
+    }
+    fun openPlaylist(item: Playlist) {
+        page = Page.Library
+        playlist = item
+        source = "playlists"
+    }
 
-        if (showLyrics && track != null) {
-            Column(Modifier.weight(1f)) {
-                TextButton(onClick = { showLyrics = false }) { Text("Назад") }
-                if (lyricsLoading) {
-                    CircularProgressIndicator(Modifier.padding(16.dp))
-                } else {
-                    LyricsView(lyrics, position) { platform.seek(it) }
+    if (settingsOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            title = { Text("Настройки") },
+            text = { Text(accountName ?: "Яндекс Музыка") },
+            confirmButton = {
+                TextButton(onClick = {
+                    settingsOpen = false
+                    if (!signOut()) listError = "Не удалось удалить токен из Keychain"
+                }) { Text("Выйти из аккаунта") }
+            },
+            dismissButton = { TextButton(onClick = { settingsOpen = false }) { Text("Закрыть") } },
+        )
+    }
+
+    if (playerOpen && track != null) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { playerOpen = false; showLyrics = false }) { Icon(Icons.Rounded.ArrowDropDown, "Свернуть плеер") }
+                Text(if (showLyrics) "Текст песни" else "Сейчас играет",
+                    Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Обложка" else "Текст") }
+            }
+            if (showLyrics) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (lyricsLoading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    else LyricsView(lyrics, position) { platform.seek(it) }
+                }
+            } else {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                    AriaArtwork(track.cover, Modifier.fillMaxWidth().aspectRatio(1f), 24.dp, 600)
                 }
             }
-        } else {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Text(track.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (track.duration > 0) {
+                    var seeking by remember(track) { mutableStateOf<Float?>(null) }
+                    Slider(
+                        value = seeking ?: position.toFloat().coerceIn(0f, track.duration.toFloat()),
+                        onValueChange = { seeking = it },
+                        onValueChangeFinished = { seeking?.let { platform.seek(it.toDouble()) }; seeking = null },
+                        valueRange = 0f..track.duration.toFloat(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(position), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(formatTime(track.duration), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                }
+                if (playerError.isNotEmpty()) Text(playerError, color = MaterialTheme.colorScheme.error)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkipButton(false, index > 0) { index-- }
+                    AriaPlayButton(playing, Modifier.size(72.dp), ::togglePlayback)
+                    SkipButton(true, index < queue.lastIndex) { index++ }
+                }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             val focus = LocalFocusManager.current
-            when (page) {
-                Page.Home -> Row(Modifier.padding(horizontal = 8.dp)) {
-                    TextButton(onClick = { source = "wave" }, enabled = source != "wave") { Text("Моя волна") }
-                    TextButton(onClick = { source = "chart" }, enabled = source != "chart") { Text("Чарт") }
-                }
-                Page.Library -> Row(Modifier.padding(horizontal = 8.dp)) {
-                    TextButton(onClick = { source = "liked"; playlist = null }) { Text("Мне нравится") }
-                    TextButton(onClick = { source = "playlists"; playlist = null }) { Text("Плейлисты") }
-                }
-                Page.Search -> OutlinedTextField(
-                    searchText, { searchText = it },
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    label = { Text("Поиск треков") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        query = searchText.trim()
-                        focus.clearFocus()
-                    }),
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            query = searchText.trim()
-                            focus.clearFocus()
-                        }) { Text("Найти") }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
+                item {
+                    val title = when (page) {
+                        Page.Home -> "Для вас"
+                        Page.Library -> playlist?.title ?: "Коллекция"
+                        Page.Search -> "Поиск"
                     }
-                )
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    listError.isNotEmpty() -> Column(Modifier.align(Alignment.Center).padding(20.dp)) {
-                        Text(listError, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = { refresh++ }) { Text("Повторить") }
+                    val subtitle = when (page) {
+                        Page.Home -> accountName
+                        Page.Library -> if (playlist == null) "Ваши треки и плейлисты" else null
+                        Page.Search -> null
                     }
-                    else -> LazyColumn(Modifier.fillMaxSize()) {
-                        playlist?.let { selected ->
-                            item { Text(selected.title, Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge) }
+                    AriaHeader(title, subtitle) {
+                        if (page == Page.Home) IconButton(onClick = { refresh++ }, enabled = !loading) {
+                            Icon(Icons.Rounded.Refresh, "Обновить")
                         }
-                        items(playlists, key = { "playlist:${it.owner}:${it.id}" }) { item ->
-                            ListRow(item.title, "Плейлист") { playlist = item }
-                        }
-                        items(songs, key = { it.id }) { song ->
-                            ListRow(song.title, song.artist) {
-                                queue = songs
-                                index = songs.indexOf(song)
-                                playRequest++
-                            }
-                        }
-                        if (songs.isEmpty() && playlists.isEmpty() && (page != Page.Search || query.isNotEmpty())) {
-                            item { Text("Здесь пока пусто", Modifier.padding(16.dp)) }
+                        IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Rounded.Settings, "Настройки") }
+                    }
+                }
+                if (page == Page.Library) {
+                    item {
+                        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = source == "liked", onClick = { source = "liked"; playlist = null }, label = { Text("Мне нравится") })
+                            FilterChip(selected = source == "playlists", onClick = { source = "playlists"; playlist = null }, label = { Text("Плейлисты") })
                         }
                     }
                 }
-            }
-        }
-
-        if (track != null) {
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    Text(track.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    if (track.duration > 0) {
-                        var seeking by remember(track) { mutableStateOf<Float?>(null) }
-                        Slider(
-                            value = seeking ?: position.toFloat().coerceIn(0f, track.duration.toFloat()),
-                            onValueChange = { seeking = it },
-                            onValueChangeFinished = {
-                                seeking?.let { platform.seek(it.toDouble()) }
-                                seeking = null
-                            },
-                            valueRange = 0f..track.duration.toFloat()
+                if (page == Page.Search) {
+                    item {
+                        OutlinedTextField(
+                            searchText, { searchText = it },
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            label = { Text("Треки, альбомы, исполнители") },
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { query = searchText.trim(); focus.clearFocus() }),
+                            trailingIcon = { TextButton(onClick = { query = searchText.trim(); focus.clearFocus() }) { Text("Найти") } },
                         )
                     }
-                    if (playerError.isNotEmpty()) Text(playerError, color = MaterialTheme.colorScheme.error)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { index-- }, enabled = index > 0) { Text("Назад") }
-                        TextButton(onClick = {
-                            if (playerError.isNotEmpty() || platform.ended()) playRequest++
-                            else platform.setPlaying(!playing)
-                        }) { Text(if (playing) "Пауза" else "Играть") }
-                        TextButton(onClick = { index++ }, enabled = index < queue.lastIndex) { Text("Далее") }
-                        TextButton(onClick = { showLyrics = !showLyrics }) { Text("Текст") }
+                }
+                if (loading) {
+                    item { CircularProgressIndicator(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                }
+                if (listError.isNotEmpty()) {
+                    item {
+                        Column(Modifier.padding(horizontal = 20.dp)) {
+                            Text(listError, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = { refresh++ }) { Text("Повторить") }
+                        }
+                    }
+                }
+                if (page == Page.Home) {
+                    item { WaveCard(wave.size) { if (wave.isEmpty()) refresh++ else play(wave, wave.first()) } }
+                    if (recent.isNotEmpty()) item { AriaSection("Недавно добавленное") }
+                    items(recent.take(12), key = { "recent:${it.id}" }) { song ->
+                        AriaTrackRow(song, track?.id == song.id, compact = false) { play(recent, song) }
+                    }
+                    if (homePlaylists.isNotEmpty()) {
+                        item { AriaSection("Ваши плейлисты") }
+                        item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                items(homePlaylists.take(20), key = { "${it.owner}:${it.id}" }) { item ->
+                                    AriaPlaylistCard(item) { openPlaylist(item) }
+                                }
+                            }
+                        }
+                    }
+                    if (chart.isNotEmpty()) item { AriaSection("Чарт Яндекс Музыки") }
+                    items(chart.take(20), key = { "chart:${it.id}" }) { song ->
+                        AriaTrackRow(song, track?.id == song.id, compact = false) { play(chart, song) }
+                    }
+                } else {
+                    if (playlists.isNotEmpty()) item {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(playlists, key = { "${it.owner}:${it.id}" }) { item ->
+                                AriaPlaylistCard(item) { openPlaylist(item) }
+                            }
+                        }
+                    }
+                    if (songs.isNotEmpty() && page == Page.Library && playlist == null) item { AriaSection("Треки") }
+                    items(songs, key = { it.id }) { song ->
+                        AriaTrackRow(song, track?.id == song.id, compact = true) { play(songs, song) }
+                    }
+                    if (!loading && listError.isEmpty() && songs.isEmpty() && playlists.isEmpty() &&
+                        (page != Page.Search || query.isNotEmpty())) {
+                        item { Text("Здесь пока пусто", Modifier.padding(20.dp)) }
                     }
                 }
             }
-        }
-
-        NavigationBar {
-            Page.entries.forEach { tab ->
-                NavigationBarItem(
-                    selected = page == tab,
-                    onClick = {
-                        if (page != tab) {
-                            page = tab
-                            source = if (tab == Page.Home) "wave" else "liked"
-                            playlist = null
-                        }
-                        showLyrics = false
-                    },
-                    icon = { Text(tab.glyph) },
-                    label = { Text(tab.title) }
-                )
+            if (track != null) {
+                AriaMiniPlayer(track, position, playing, { playerOpen = true }, ::togglePlayback,
+                    { index++ }, index < queue.lastIndex)
+            }
+            AriaTabs(page.ordinal) { tab ->
+                val target = Page.entries[tab]
+                if (target != page) {
+                    page = target
+                    source = "liked"
+                    playlist = null
+                }
             }
         }
     }
+}
+
+private suspend fun <T> optional(block: suspend () -> T): T? = try {
+    block()
+} catch (error: CancellationException) {
+    throw error
+} catch (_: Exception) {
+    null
 }
 
 @Composable
-private fun ListRow(title: String, subtitle: String, action: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = action).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall)
+private fun LoginFeature(icon: String, title: String, subtitle: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).background(scheme.secondaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Text(icon, color = scheme.primary, fontSize = 22.sp)
+        }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = scheme.onSurfaceVariant, fontSize = 13.sp)
+        }
     }
-    HorizontalDivider()
 }
+
 
 @Composable
 private fun LyricsView(lyrics: Lyrics, position: Double, seek: (Double) -> Unit) {
