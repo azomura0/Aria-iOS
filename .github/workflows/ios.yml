@@ -1,0 +1,58 @@
+name: iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "gradle/wrapper/**"
+      - "gradlew"
+      - "app/src/main/kotlin/ru/muz/auth/TokenInput.kt"
+      - "app/src/main/kotlin/ru/muz/lyrics/LrcParser.kt"
+      - "app/src/main/kotlin/ru/muz/lyrics/Lyrics.kt"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.arch }}-${{ hashFiles('ios/build.gradle.kts') }}
+      - name: Select Xcode
+        run: sudo xcode-select --switch /Applications/Xcode_16.4.app
+      - name: Build ARM64 framework
+        run: bash gradlew -p ios linkReleaseFrameworkIosArm64 --build-cache
+      - name: Build and package IPA
+        working-directory: ios
+        run: |
+          command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+          xcodebuild -project AriaIOS.xcodeproj -scheme AriaIOS -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          mkdir -p build/ipa/Payload
+          ditto build/xcode/Build/Products/Release-iphoneos/Aria.app build/ipa/Payload/Aria.app
+          cd build/ipa
+          ditto -c -k --keepParent Payload Aria-iOS.ipa
+          unzip -tq Aria-iOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aria-iOS-unsigned
+          path: ios/build/ipa/Aria-iOS.ipa
+          if-no-files-found: error

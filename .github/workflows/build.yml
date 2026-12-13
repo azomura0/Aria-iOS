@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   apk:
+    if: github.repository != 'azomura0/Aria-iOS' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
