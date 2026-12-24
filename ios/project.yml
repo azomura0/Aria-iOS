@@ -19,13 +19,13 @@ targets:
         UIBackgroundModes: [audio]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.ariafork.ios
+        PRODUCT_BUNDLE_IDENTIFIER: dev.otter920.wave6842
         PRODUCT_NAME: Aria
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.55.0"
+        CURRENT_PROJECT_VERSION: "55"
         SWIFT_VERSION: "5.0"
-        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_ALLOWED: YES
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/build/bin/iosArm64/releaseFramework"
         OTHER_LDFLAGS: "$(inherited) -framework AriaKit -lsqlite3"

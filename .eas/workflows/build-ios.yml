@@ -1,0 +1,38 @@
+name: Build signed Aria iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "app/src/main/shared/kotlin/**"
+      - "gradle/wrapper/**"
+      - "gradlew"
+      - ".eas/workflows/build-ios.yml"
+
+jobs:
+  build_ios:
+    name: Build signed iPhone IPA
+    type: build
+    runs_on: macos-medium
+    params:
+      platform: ios
+      builder: xcode
+      distribution: internal
+      app_identifier: dev.otter920.wave6842
+      project_directory: ios
+      xcode_project_file: AriaIOS.xcodeproj
+      xcode_scheme: AriaIOS
+      xcode_configuration: Release
+    hooks:
+      after_checkout:
+        - name: Build Kotlin Multiplatform framework
+          run: ./gradlew -p ios linkReleaseFrameworkIosArm64 --build-cache
+        - name: Generate Xcode project
+          run: |
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+            fi
+            cd ios
+            xcodegen generate

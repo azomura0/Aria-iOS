@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -101,13 +102,15 @@ import kotlin.time.TimeSource
 
 private enum class Page(val title: String, val tab: AppTab) {
     Home("Главная", AppTab.HOME), Library("Коллекция", AppTab.LIBRARY),
-    Search("Поиск", AppTab.SEARCH), Stats("Статистика", AppTab.STATS);
+    Search("Поиск", AppTab.SEARCH), Stats("Статистика", AppTab.STATS),
+    AriaWave("Волна Aria", AppTab.ARIA_WAVE);
 
     fun icon(active: Boolean) = when (this) {
         Home -> if (active) Icons.Rounded.Home else Icons.Outlined.Home
         Library -> if (active) Icons.Rounded.LibraryMusic else Icons.Outlined.LibraryMusic
         Search -> if (active) Icons.Rounded.Search else Icons.Outlined.Search
         Stats -> if (active) Icons.Rounded.BarChart else Icons.Outlined.BarChart
+        AriaWave -> Icons.Rounded.GraphicEq
     }
 }
 private val preferencesJson = Json { ignoreUnknownKeys = true }
@@ -216,7 +219,7 @@ private fun Login(platform: Platform, settings: AppSettings, onSettings: (AppSet
 
 @Composable
 private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSettings: (AppSettings) -> Unit, signOut: () -> Boolean) {
-    var page by remember { mutableStateOf(Page.entries.firstOrNull { it.tab == settings.startTab } ?: Page.Home) }
+    var page by remember { mutableStateOf(Page.entries.firstOrNull { it.tab == settings.startTab && it.tab in settings.tabs } ?: Page.Home) }
     val tabs = settings.tabs.mapNotNull { tab -> Page.entries.firstOrNull { it.tab == tab } }.ifEmpty { listOf(Page.Home) }
     val scope = rememberCoroutineScope()
     var statistics by remember { mutableStateOf<ListeningStats?>(null) }
@@ -245,6 +248,8 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
         platform.setSpeed(settings.playbackSpeedPercent / 100.0)
     }
     var source by remember { mutableStateOf("liked") }
+    var searchKind by remember { mutableStateOf("tracks") }
+    var searchResults by remember { mutableStateOf(SearchResults()) }
     var accountName by remember { mutableStateOf<String?>(null) }
     var wave by remember { mutableStateOf(emptyList<Track>()) }
     var recent by remember { mutableStateOf(emptyList<Track>()) }
@@ -253,6 +258,9 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
     var playerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var playlist by remember { mutableStateOf<Playlist?>(null) }
+    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var selectedArtist by remember { mutableStateOf<Artist?>(null) }
+    var artistAlbums by remember { mutableStateOf(emptyList<Album>()) }
     var searchText by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
@@ -271,7 +279,7 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
     var lyricsLoading by remember { mutableStateOf(false) }
     val track = queue.getOrNull(index)
 
-    LaunchedEffect(page, source, playlist, query, refresh) {
+    LaunchedEffect(page, source, playlist, selectedAlbum, selectedArtist, query, searchKind, refresh) {
         songs = emptyList()
         playlists = emptyList()
         listError = ""
@@ -298,13 +306,22 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                 Page.Library -> {
                     val selected = playlist
                     when {
+                        selectedAlbum != null -> songs = api.albumTracks(selectedAlbum!!)
+                        selectedArtist != null -> {
+                            songs = api.artistTracks(selectedArtist!!)
+                            artistAlbums = api.artistAlbums(selectedArtist!!)
+                        }
                         selected != null -> songs = api.playlist(selected)
                         source == "playlists" -> playlists = api.playlists(api.account().first)
                         else -> songs = api.liked(api.account().first)
                     }
                 }
-                Page.Search -> if (query.isNotBlank()) songs = api.search(query)
+                Page.Search -> if (query.isNotBlank()) {
+                    searchResults = api.search(query)
+                    songs = if (searchKind == "tracks") searchResults.tracks else emptyList()
+                } else searchResults = SearchResults()
                 Page.Stats -> statSnapshot = statistics?.snapshot() ?: ListeningStatsSnapshot()
+                Page.AriaWave -> songs = api.wave()
             }
         } catch (error: CancellationException) {
             throw error
@@ -367,12 +384,13 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
         }
     }
 
-    LaunchedEffect(track, showLyrics) {
+    LaunchedEffect(track, showLyrics, settings.romanizeLyrics) {
         lyrics = Lyrics.EMPTY
         if (!showLyrics || track == null) return@LaunchedEffect
         lyricsLoading = true
         try {
-            lyrics = api.lyrics(track)
+            val loaded = api.lyrics(track)
+            lyrics = if (settings.romanizeLyrics) loaded.romanized() else loaded
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -399,6 +417,8 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
     fun openPlaylist(item: Playlist) {
         page = Page.Library
         playlist = item
+        selectedAlbum = null
+        selectedArtist = null
         source = "playlists"
     }
 
@@ -467,6 +487,11 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                                 } else null,
                                 showHeart = settings.doubleTapAction == DoubleTapAction.LIKE,
                                 artwork = { url, modifier -> AriaArtwork(url, modifier, 0.dp, 600) },
+                                customArtwork = if (settings.deck == ru.muz.settings.Deck.COVER) null else { url, modifier ->
+                                    RecordDeck(settings.deck, state, url) { imageUrl, imageModifier ->
+                                        AriaArtwork(imageUrl, imageModifier, 0.dp, 600)
+                                    }
+                                },
                                 loading = { MuzLoadingIndicator(it, color = PlayerAccent) },
                             )
                         },
@@ -552,13 +577,18 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                 item {
                     val title = when (page) {
                         Page.Home -> "Для вас"
-                        Page.Library -> playlist?.title ?: "Коллекция"
-                        Page.Search, Page.Stats -> page.title
+                        Page.Library -> selectedAlbum?.title ?: selectedArtist?.name ?: playlist?.title ?: "Коллекция"
+                        Page.Search, Page.Stats, Page.AriaWave -> page.title
                     }
                     val subtitle = when (page) {
                         Page.Home -> accountName
-                        Page.Library -> if (playlist == null) "Ваши треки и плейлисты" else null
-                        Page.Search, Page.Stats -> null
+                        Page.Library -> when {
+                            selectedAlbum != null -> selectedAlbum?.artist
+                            selectedArtist != null -> "Исполнитель · ${artistAlbums.size} альбомов"
+                            playlist == null -> "Ваши треки и плейлисты"
+                            else -> null
+                        }
+                        Page.Search, Page.Stats, Page.AriaWave -> null
                     }
                     SharedScreenHeader(title, subtitle) {
                         Row {
@@ -572,13 +602,18 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                 if (page == Page.Library) {
                     item {
                         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = source == "liked", onClick = { source = "liked"; playlist = null }, label = { Text("Мне нравится") })
-                            FilterChip(selected = source == "playlists", onClick = { source = "playlists"; playlist = null }, label = { Text("Плейлисты") })
+                            FilterChip(selected = source == "liked", onClick = { source = "liked"; playlist = null; selectedAlbum = null; selectedArtist = null }, label = { Text("Мне нравится") })
+                            FilterChip(selected = source == "playlists", onClick = { source = "playlists"; playlist = null; selectedAlbum = null; selectedArtist = null }, label = { Text("Плейлисты") })
                         }
                     }
                 }
                 if (page == Page.Search) {
                     item {
+                        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("tracks" to "Треки", "albums" to "Альбомы", "artists" to "Исполнители", "playlists" to "Плейлисты").forEach { (kind, title) ->
+                                FilterChip(selected = searchKind == kind, onClick = { searchKind = kind }, label = { Text(title) })
+                            }
+                        }
                         OutlinedTextField(
                             searchText, { searchText = it },
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -589,6 +624,12 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                             keyboardActions = KeyboardActions(onSearch = { query = searchText.trim(); focus.clearFocus() }),
                             trailingIcon = { TextButton(onClick = { query = searchText.trim(); focus.clearFocus() }) { Text("Найти") } },
                         )
+                    }
+                }
+                if (page == Page.AriaWave) {
+                    item {
+                        Text("Подборка Яндекс Музыки", Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (loading) {
@@ -620,7 +661,61 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                             }
                         }
                     }
+                    if (page == Page.Library && selectedArtist != null && artistAlbums.isNotEmpty()) {
+                        item { SharedSectionTitle("Альбомы и синглы") }
+                        items(artistAlbums, key = { "artist-album:${it.id}" }) { album ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                selectedAlbum = album
+                                selectedArtist = null
+                                artistAlbums = emptyList()
+                            }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AriaArtwork(album.cover, Modifier.size(58.dp), 10.dp, 160)
+                                Column(Modifier.padding(start = 14.dp)) {
+                                    Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                    Text(album.year?.toString() ?: album.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                     if (songs.isNotEmpty() && page == Page.Library && playlist == null) item { SharedSectionTitle("Треки") }
+                    if (page == Page.Search && searchKind == "albums") {
+                        items(searchResults.albums, key = { "album:${it.id}" }) { album ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                selectedAlbum = album
+                                selectedArtist = null
+                                playlist = null
+                                source = "album"
+                                page = Page.Library
+                            }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AriaArtwork(album.cover, Modifier.size(58.dp), 10.dp, 160)
+                                Column(Modifier.padding(start = 14.dp)) {
+                                    Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                    Text(album.artist + (album.year?.let { " · $it" } ?: ""), maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (page == Page.Search && searchKind == "artists") {
+                        items(searchResults.artists, key = { "artist:${it.id}" }) { artist ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                selectedArtist = artist
+                                selectedAlbum = null
+                                playlist = null
+                                source = "artist"
+                                page = Page.Library
+                            }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AriaArtwork(artist.cover, Modifier.size(58.dp), 29.dp, 160)
+                                Text(artist.name, Modifier.padding(start = 14.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    if (page == Page.Search && searchKind == "playlists") {
+                        items(searchResults.playlists, key = { "playlist:${it.owner}:${it.id}" }) { item ->
+                            AriaPlaylistCard(item) { openPlaylist(item) }
+                        }
+                    }
                     items(songs, key = { it.id }) { song ->
                         AriaTrackRow(song, track?.id == song.id, compact = true) { play(songs, song) }
                     }
@@ -641,6 +736,8 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                         page = target
                         source = "liked"
                         playlist = null
+                        selectedAlbum = null
+                        selectedArtist = null
                     }
                 },
                 showLabels = settings.showNavigationLabels, haptics = settings.haptics,

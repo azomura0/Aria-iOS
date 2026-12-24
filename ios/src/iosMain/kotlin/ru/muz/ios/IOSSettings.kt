@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.muz.settings.*
+import ru.muz.lyrics.KaraokeDirection
+import ru.muz.lyrics.KaraokeFillStyle
 import ru.muz.ui.*
 
 private enum class SettingsPage(val title: String) {
@@ -59,6 +61,7 @@ internal fun IOSSettingsScreen(
                     }
                     SettingsPage.Appearance -> SettingsCard("Цвет и тема") {
                         ChoiceRow("Тема", ThemeMode.entries, settings.themeMode, ::themeTitle) { onChange(settings.copy(themeMode = it)) }
+                        ChoiceRow("Стиль интерфейса", AppStyle.entries, settings.appStyle, ::appStyleTitle) { onChange(settings.copy(appStyle = it)) }
                         ChoiceRow("Акцент", AccentStyle.entries.filter { it != AccentStyle.CUSTOM }, settings.accentStyle, ::accentTitle) { onChange(settings.copy(accentStyle = it)) }
                         ChoiceRow("Язык", listOf("ru", "en"), if (settings.language == "en") "en" else "ru",
                             { if (it == "en") "English" else "Русский" }) { onChange(settings.copy(language = it)) }
@@ -71,7 +74,11 @@ internal fun IOSSettingsScreen(
                         SettingsCard("Вкладки") {
                             SettingSwitch("Подписи вкладок", null, settings.showNavigationLabels) { onChange(settings.copy(showNavigationLabels = it)) }
                             SettingSwitch("Тактильная отдача", null, settings.haptics) { onChange(settings.copy(haptics = it)) }
-                            ChoiceRow("Начальная вкладка", listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.SEARCH, AppTab.STATS), settings.startTab, ::tabTitle) {
+                            SettingSwitch("Вкладка «Волна Aria»", "Показывать подборку отдельной вкладкой", AppTab.ARIA_WAVE in settings.tabs) { enabled ->
+                                onChange(settings.copy(tabs = if (enabled) settings.tabs + AppTab.ARIA_WAVE else settings.tabs - AppTab.ARIA_WAVE))
+                            }
+                            ChoiceRow("Начальная вкладка", listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.SEARCH, AppTab.STATS, AppTab.ARIA_WAVE)
+                                .filter { it in settings.tabs }, settings.startTab, ::tabTitle) {
                                 onChange(settings.copy(startTab = it))
                             }
                             SettingSwitch("Компактные списки", null, settings.compactLists) { onChange(settings.copy(compactLists = it)) }
@@ -87,6 +94,7 @@ internal fun IOSSettingsScreen(
                     }
                     SettingsPage.Player -> {
                         SettingsCard("Расположение") {
+                            ChoiceRow("Вид плеера", Deck.entries, settings.deck, ::deckTitle) { onChange(settings.copy(deck = it)) }
                             ChoiceRow("Порядок", PlayerLayout.entries, settings.playerLayout, ::layoutTitle) { onChange(settings.copy(playerLayout = it)) }
                             SettingSwitch("Сначала управление", null, settings.controlsFirst) { onChange(settings.copy(controlsFirst = it)) }
                             SettingSwitch("Открывать плеер при выборе трека", null, settings.openPlayerOnTrack) { onChange(settings.copy(openPlayerOnTrack = it)) }
@@ -106,7 +114,17 @@ internal fun IOSSettingsScreen(
                         }
                     }
                     SettingsPage.Lyrics -> SettingsCard("Текст песни") {
+                        SettingSwitch("Транслитерация", "Показывать слова латиницей на устройстве", settings.romanizeLyrics) { onChange(settings.copy(romanizeLyrics = it)) }
+                        SettingSwitch("Современный экран", null, settings.lyricsModern) { onChange(settings.copy(lyricsModern = it)) }
+                        SettingSwitch("Размывать дальние строки", null, settings.lyricsBlur) { onChange(settings.copy(lyricsBlur = it)) }
+                        SettingSwitch("Скрывать кнопки автоматически", null, settings.lyricsAutoHide) { onChange(settings.copy(lyricsAutoHide = it)) }
                         SettingSwitch("Караоке по словам", null, settings.karaokeFill) { onChange(settings.copy(karaokeFill = it)) }
+                        ChoiceRow("Стиль заливки", KaraokeFillStyle.entries, settings.karaokeFillStyle, ::fillStyleTitle) {
+                            onChange(settings.copy(karaokeFillStyle = it))
+                        }
+                        ChoiceRow("Направление заливки", KaraokeDirection.entries, settings.karaokeDirection, ::fillDirectionTitle) {
+                            onChange(settings.copy(karaokeDirection = it))
+                        }
                         SettingSwitch("Автопрокрутка", null, settings.lyricsAutoScroll) { onChange(settings.copy(lyricsAutoScroll = it)) }
                         SettingSwitch("Промотка по нажатию", null, settings.lyricsTapToSeek) { onChange(settings.copy(lyricsTapToSeek = it)) }
                         SettingSwitch("Жирная активная строка", null, settings.boldActiveLyrics) { onChange(settings.copy(boldActiveLyrics = it)) }
@@ -141,6 +159,27 @@ internal fun IOSSettingsScreen(
 }
 
 private fun layoutTitle(value: PlayerLayout) = if (value == PlayerLayout.COVER_FIRST) "Сначала обложка" else "Сначала управление"
+private fun deckTitle(value: Deck) = when (value) {
+    Deck.COVER -> "Обложка"
+    Deck.VINYL -> "Винил"
+    Deck.TAPE -> "Кассета"
+    Deck.IMMERSIVE -> "Погружение"
+}
+private fun appStyleTitle(value: AppStyle) = when (value) {
+    AppStyle.CLASSIC -> "Классика"
+    AppStyle.MATERIAL_YOU -> "Material You"
+    AppStyle.GLASS -> "Стекло"
+    AppStyle.MINIMAL -> "Минимал"
+}
+private fun fillStyleTitle(value: KaraokeFillStyle) = when (value) {
+    KaraokeFillStyle.SOLID -> "Сплошная"
+    KaraokeFillStyle.SOFT_GLOW -> "Мягкое свечение"
+    KaraokeFillStyle.WORD_PULSE -> "Пульсация слов"
+}
+private fun fillDirectionTitle(value: KaraokeDirection) = when (value) {
+    KaraokeDirection.HORIZONTAL -> "Горизонтально"
+    KaraokeDirection.VERTICAL -> "Вертикально"
+}
 private fun themeTitle(value: ThemeMode) = when (value) {
     ThemeMode.SYSTEM -> "Системная"
     ThemeMode.LIGHT -> "Светлая"

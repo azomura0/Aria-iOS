@@ -26,9 +26,17 @@ import ru.muz.lyrics.Lyrics
 
 internal data class Track(
     val id: String, val title: String, val artist: String, val duration: Double,
-    val cover: String?, val album: String?,
+    val cover: String?, val album: String?, val albumId: String = "",
 )
 internal data class Playlist(val id: String, val title: String, val owner: String, val cover: String?)
+internal data class Album(val id: String, val title: String, val artist: String, val cover: String?, val year: Int?)
+internal data class Artist(val id: String, val name: String, val cover: String?)
+internal data class SearchResults(
+    val tracks: List<Track> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+)
 
 internal class MusicApi(private val token: String, private val platform: Platform) {
     suspend fun account(): Pair<String, String> {
@@ -38,9 +46,31 @@ internal class MusicApi(private val token: String, private val platform: Platfor
             (account.string("displayName") ?: account.string("login") ?: "Яндекс Музыка")
     }
 
-    suspend fun search(query: String): List<Track> =
-        get("search", "text" to query, "type" to "all", "page" to "0")
-            .objectOrNull()?.obj("tracks")?.array("results").orEmpty().toTracks()
+    suspend fun search(query: String): SearchResults {
+        val root = get("search", "text" to query, "type" to "all", "page" to "0").objectOrNull()
+            ?: return SearchResults()
+        return SearchResults(
+            tracks = root.obj("tracks")?.array("results").orEmpty().toTracks(),
+            playlists = root.obj("playlists")?.array("results").orEmpty().mapNotNull { it.asPlaylist() },
+            albums = root.obj("albums")?.array("results").orEmpty().mapNotNull { it.asAlbum() },
+            artists = root.obj("artists")?.array("results").orEmpty().mapNotNull { it.asArtist() },
+        )
+    }
+
+    suspend fun albumTracks(album: Album): List<Track> = get("albums/${album.id}/with-tracks").albumTrackList()
+
+    suspend fun artistTracks(artist: Artist): List<Track> {
+        val data = get("artists/${artist.id}/tracks", "page" to "0", "page-size" to "100").objectOrNull()
+        return data?.array("tracks").orEmpty().mapNotNull { entry ->
+            val item = entry.objectOrNull() ?: return@mapNotNull null
+            (item.obj("track") ?: item).asTrack()
+        }
+    }
+
+    suspend fun artistAlbums(artist: Artist): List<Album> {
+        val data = get("artists/${artist.id}/direct-albums", "page" to "0", "page-size" to "100", "sort-by" to "year").objectOrNull()
+        return data?.array("albums").orEmpty().mapNotNull { it.asAlbum() }.distinctBy { it.id }
+    }
 
     suspend fun wave(): List<Track> {
         val result = get("rotor/station/user:onyourwave/tracks", "settings2" to "true").objectOrNull()
@@ -216,22 +246,62 @@ private fun JsonObject.obj(key: String) = get(key).objectOrNull()
 private fun JsonObject.array(key: String) = get(key) as? JsonArray
 private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.content?.takeUnless { it == "null" }
 
-private fun List<JsonElement>.toTracks(): List<Track> = mapNotNull { item ->
-    val wrapper = item.objectOrNull() ?: return@mapNotNull null
-    val track = wrapper.obj("track") ?: wrapper
-    if (track.string("available") == "false" && track.string("availableForPremiumUsers") != "true") {
-        return@mapNotNull null
-    }
-    val id = track.string("id")?.substringBefore(':') ?: return@mapNotNull null
-    val title = track.string("title") ?: return@mapNotNull null
+private fun List<JsonElement>.toTracks(): List<Track> = mapNotNull { it.objectOrNull()?.asTrack() }.distinctBy { it.id }
+
+private fun JsonObject.asTrack(): Track? {
+    val track = obj("track") ?: this
+    if (track.string("available") == "false" && track.string("availableForPremiumUsers") != "true") return null
+    val id = track.string("id")?.substringBefore(':') ?: return null
+    val title = track.string("title") ?: return null
     val artist = track.array("artists").orEmpty().mapNotNull { it.objectOrNull()?.string("name") }
         .joinToString(", ").ifBlank { "Неизвестный исполнитель" }
     val album = track.array("albums")?.firstOrNull().objectOrNull()
     Track(
         id, title, artist, (track.string("durationMs")?.toDoubleOrNull() ?: 0.0) / 1000,
-        artworkUrl(track.string("coverUri") ?: album?.string("coverUri")), album?.string("title"),
+        artworkUrl(track.string("coverUri") ?: album?.string("coverUri")), album?.string("title"), album?.string("id").orEmpty(),
     )
-}.distinctBy { it.id }
+}
+
+private fun JsonElement?.asAlbum(): Album? {
+    val data = objectOrNull() ?: return null
+    val id = data.string("id") ?: return null
+    val title = data.string("title") ?: return null
+    val artist = data.array("artists").orEmpty().mapNotNull { it.objectOrNull()?.string("name") }.joinToString(", ")
+    return Album(id, title, artist, artworkUrl(data.string("coverUri") ?: data.string("ogImage")), data.string("year")?.toIntOrNull())
+}
+
+private fun JsonElement?.asPlaylist(): Playlist? {
+    val data = objectOrNull() ?: return null
+    val owner = data.string("uid") ?: data.obj("owner")?.string("uid") ?: return null
+    val id = data.string("kind") ?: data.string("playlistUuid") ?: return null
+    val title = data.string("title") ?: data.string("ogTitle") ?: return null
+    val cover = data.obj("cover")
+    return Playlist(id, title, owner,
+        artworkUrl(cover?.string("uri") ?: cover?.array("itemsUri")?.firstOrNull()?.let { (it as? JsonPrimitive)?.content }
+            ?: data.string("ogImage")))
+}
+
+private fun JsonElement?.asArtist(): Artist? {
+    val data = objectOrNull() ?: return null
+    val id = data.string("id") ?: return null
+    return Artist(id, data.string("name") ?: return null,
+        artworkUrl(data.obj("cover")?.string("uri") ?: data.string("coverUri") ?: data.string("ogImage")))
+}
+
+private fun JsonElement?.albumTrackList(): List<Track> {
+    val data = objectOrNull() ?: return emptyList()
+    val tracks = data.array("tracks") ?: data.obj("tracks")?.array("results")
+    if (tracks != null) return tracks.mapNotNull { item ->
+        val entry = item.objectOrNull() ?: return@mapNotNull null
+        (entry.obj("track") ?: entry).asTrack()
+    }
+    return data.array("volumes").orEmpty().flatMap { volume ->
+        (volume as? JsonArray).orEmpty().mapNotNull { item ->
+            val entry = item.objectOrNull() ?: return@mapNotNull null
+            (entry.obj("track") ?: entry).asTrack()
+        }
+    }
+}
 
 
 private fun artworkUrl(uri: String?): String? {

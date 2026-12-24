@@ -10,3 +10,10 @@ local.properties
 *.keystore
 *.jks
 token.txt
+credentials.json
+certs/
+*.p12
+*.mobileprovision
+*.p8
+*.key
+*.pem

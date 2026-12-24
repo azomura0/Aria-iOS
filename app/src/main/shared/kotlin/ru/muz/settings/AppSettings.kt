@@ -17,6 +17,7 @@ enum class DoubleTapAction { LIKE, PLAY_PAUSE, NEXT }
 enum class AppTab { HOME, LIBRARY, SEARCH, STATS, ARIA_WAVE }
 enum class AppFont { SYSTEM, SANS, SERIF, MONO, CONDENSED }
 enum class PlayerLayout { COVER_FIRST, CONTROLS_FIRST }
+enum class Deck { COVER, VINYL, TAPE, IMMERSIVE }
 enum class LyricsAlignment { LEFT, CENTER }
 
 @kotlinx.serialization.Serializable
@@ -42,6 +43,7 @@ data class AppSettings(
     val coverAccent: Boolean = true,
     val preloadNextTracks: Boolean = true,
     val animateImageLoading: Boolean = true,
+    val deck: Deck = Deck.COVER,
     val playerLayout: PlayerLayout = PlayerLayout.COVER_FIRST,
     val controlsFirst: Boolean = false,
     val playHeight: Int = 68,
@@ -50,6 +52,7 @@ data class AppSettings(
     val driftArtwork: Boolean = false,
     val playerArtworkPercent: Int = 100,
     val fullPlayerSwipe: Boolean = true,
+    val romanizeLyrics: Boolean = false,
     val showLyricsByDefault: Boolean = false,
     val karaokeFill: Boolean = true,
     val karaokeFillStyle: KaraokeFillStyle = KaraokeFillStyle.SOFT_GLOW,
@@ -89,6 +92,8 @@ data class AppSettings(
     val trackColors: Boolean = false,
     val language: String = "system",
     val eqBands: List<Int> = listOf(0, 0, 0, 0, 0),
+    val stereoWidth: Int = 100,
+    val peakQ: Int = 10,
     val crossfadeSeconds: Int = 0,
     val miniCoverTint: Boolean = true,
     val appFont: AppFont = AppFont.SYSTEM,

@@ -91,6 +91,7 @@ internal fun SharedPlayerArtwork(
     onDoubleTap: (() -> Unit)? = null,
     showHeart: Boolean = true,
     artwork: @Composable (String?, Modifier) -> Unit,
+    customArtwork: @Composable ((String?, Modifier) -> Unit)? = null,
     transition: @Composable (Modifier) -> Modifier = { it },
     video: @Composable (String?) -> Unit = {},
     loading: @Composable (Modifier) -> Unit,
@@ -169,10 +170,14 @@ internal fun SharedPlayerArtwork(
             shape = RoundedCornerShape(corner)
             clip = true
         }) {
-            artwork(url, Modifier.fillMaxSize().graphicsLayer {
-                scaleX = zoom?.value ?: 1f
-                scaleY = scaleX
-            })
+            if (customArtwork != null) {
+                customArtwork(url, Modifier.fillMaxSize())
+            } else {
+                artwork(url, Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = zoom?.value ?: 1f
+                    scaleY = scaleX
+                })
+            }
             video(url)
         } }
         if (heart.value in 0.001f..0.999f) {
