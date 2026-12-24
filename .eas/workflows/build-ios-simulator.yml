@@ -1,0 +1,31 @@
+name: Compile Aria iOS for Simulator
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build_ios_simulator:
+    name: Compile Aria iOS
+    type: build
+    runs_on: macos-medium
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+      project_directory: ios
+      xcode_project_file: AriaIOS.xcodeproj
+      xcode_scheme: AriaIOS
+      xcode_configuration: Release
+    hooks:
+      after_checkout:
+        - name: Build Kotlin Multiplatform framework
+          run: |
+            perl -pi -e 's/\r$//' gradlew
+            bash gradlew -p ios linkReleaseFrameworkIosArm64 --build-cache
+        - name: Generate Xcode project
+          run: |
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+            fi
+            cd ios
+            xcodegen generate

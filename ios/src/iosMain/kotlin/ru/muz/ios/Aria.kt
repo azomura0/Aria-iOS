@@ -72,6 +72,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.muz.auth.TokenInput
 import ru.muz.lyrics.Lyrics
+import ru.muz.lyrics.romanized
 import ru.muz.ui.SharedScreenHeader
 import ru.muz.ui.SharedSectionTitle
 import ru.muz.ui.staticScheme
@@ -339,7 +340,7 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
         playing = false
         position = 0.0
         try {
-            val url = api.stream(current)
+            val url = platform.cachedAudioUrl(current.id) ?: api.stream(current)
             platform.loadAudio(url, current.title, current.artist, current.duration)
             var previousPosition = 0.0
             var counted = false
@@ -425,6 +426,16 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
     if (settingsOpen) {
         IOSSettingsScreen(
             settings, onSettings, accountName, { settingsOpen = false },
+            onExportCollection = {
+                scope.launch {
+                    try {
+                        val tracks = api.liked(api.account().first)
+                        platform.shareFile("aria-collection.csv", tracksToCsv(tracks))
+                    } catch (error: Exception) {
+                        listError = error.displayMessage()
+                    }
+                }
+            },
             onSignOut = {
                 settingsOpen = false
                 if (!signOut()) listError = "Не удалось удалить токен из Keychain"
@@ -538,6 +549,20 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                             playerMenu = false
                             platform.shareText("https://music.yandex.ru/track/${track.id}")
                         }) { ru.muz.ui.Text("Поделиться ссылкой") }
+                        TextButton(onClick = {
+                            val cached = platform.cachedAudioUrl(track.id)
+                            if (cached != null) {
+                                if (!platform.removeCachedAudio(track.id)) playerError = "Не удалось удалить загруженный трек"
+                            } else {
+                                scope.launch {
+                                    val url = runCatching { api.stream(track) }.getOrNull()
+                                    if (url == null || !platform.cacheAudio(track.id, url)) playerError = "Не удалось начать загрузку трека"
+                                }
+                            }
+                            playerMenu = false
+                        }) {
+                            ru.muz.ui.Text(if (platform.cachedAudioUrl(track.id) == null) "Скачать для офлайн" else "Удалить офлайн-копию")
+                        }
                         TextButton(onClick = { onSettings(settings.copy(privateSession = !settings.privateSession)) }) {
                             ru.muz.ui.Text(if (settings.privateSession) "Выключить приватный режим" else "Приватный режим")
                         }
@@ -567,7 +592,8 @@ private fun Music(api: MusicApi, platform: Platform, settings: AppSettings, onSe
                             title = { ru.muz.ui.Text("Поделиться итогами") },
                             text = { ru.muz.ui.Text("Вы слушали " + formatListening(data.listenedMs)) },
                             confirmButton = { TextButton(onClick = {
-                                platform.shareText("Aria · " + formatListening(data.listenedMs))
+                                platform.shareStatsCard("Aria · итоги прослушиваний",
+                                    "${formatListening(data.listenedMs)}\n${statSnapshot.trackStarts} запусков\n${statSnapshot.uniqueArtists} исполнителей")
                                 close()
                             }) { ru.muz.ui.Text("Поделиться") } },
                         )
@@ -754,6 +780,24 @@ private suspend fun <T> optional(block: suspend () -> T): T? = try {
     throw error
 } catch (_: Exception) {
     null
+}
+
+private fun tracksToCsv(tracks: List<Track>): String = buildString {
+    append("Track name,Artist name,Album,Type,Duration,Yandex Music URL\r\n")
+    tracks.forEach { track ->
+        val durationSeconds = track.duration.toLong().coerceAtLeast(0)
+        val duration = "${durationSeconds / 60}:${(durationSeconds % 60).toString().padStart(2, '0')}"
+        val album = track.albumId.takeIf { it.isNotBlank() }?.let { "https://music.yandex.ru/album/$it/track/${track.id}" }
+            ?: "https://music.yandex.ru/track/${track.id}"
+        listOf(track.title, track.artist, track.album.orEmpty(), "Favorite", duration, album).joinTo(this, separator = ",") { csvCell(it) }
+        append("\r\n")
+    }
+}
+
+private fun csvCell(value: String): String {
+    val clean = value.replace("\u0000", "")
+    return if (clean.any { it == ',' || it == '"' || it == '\n' || it == '\r' } || clean != clean.trim())
+        "\"${clean.replace("\"", "\"\"")}\"" else clean
 }
 
 private fun Exception.displayMessage(): String =

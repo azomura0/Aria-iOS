@@ -1,7 +1,7 @@
 name: Build signed Aria iOS IPA
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
   push:
     branches: [main]
     paths:
@@ -28,7 +28,9 @@ jobs:
     hooks:
       after_checkout:
         - name: Build Kotlin Multiplatform framework
-          run: ./gradlew -p ios linkReleaseFrameworkIosArm64 --build-cache
+          run: |
+            perl -pi -e 's/\r$//' gradlew
+            bash gradlew -p ios linkReleaseFrameworkIosArm64 --build-cache
         - name: Generate Xcode project
           run: |
             if ! command -v xcodegen >/dev/null 2>&1; then

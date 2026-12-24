@@ -119,6 +119,100 @@ final class IOSPlatform: NSObject, Platform {
         controller.present(sheet, animated: true)
     }
 
+    func shareFile(fileName: String, content: String) {
+        let safeName = fileName.replacingOccurrences(of: "/", with: "_")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+        do { try content.write(to: file, atomically: true, encoding: .utf8) }
+        catch { return }
+        guard let sceneWindow = UIApplication.shared.windows.first(where: { $0.isKeyWindow }),
+              let controller = sceneWindow.rootViewController else { return }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = controller.view
+        controller.present(sheet, animated: true)
+    }
+
+    func shareStatsCard(title: String, details: String) {
+        let size = CGSize(width: 1080, height: 1920)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { context in
+            let colors = [UIColor(red: 0.10, green: 0.06, blue: 0.23, alpha: 1).cgColor,
+                          UIColor(red: 0.31, green: 0.13, blue: 0.53, alpha: 1).cgColor,
+                          UIColor(red: 0.05, green: 0.10, blue: 0.22, alpha: 1).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            let card = CGRect(x: 76, y: 430, width: 928, height: 1060)
+            UIColor.white.withAlphaComponent(0.10).setFill()
+            UIBezierPath(roundedRect: card, cornerRadius: 64).fill()
+            UIColor.white.withAlphaComponent(0.13).setStroke()
+            let border = UIBezierPath(roundedRect: card, cornerRadius: 64)
+            border.lineWidth = 3
+            border.stroke()
+            ("ARIA" as NSString).draw(at: CGPoint(x: 132, y: 520), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 44, weight: .bold),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+                .kern: 7,
+            ])
+            (title as NSString).draw(in: CGRect(x: 132, y: 680, width: 820, height: 220), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 72, weight: .bold),
+                .foregroundColor: UIColor.white,
+            ])
+            (details as NSString).draw(in: CGRect(x: 132, y: 950, width: 820, height: 440), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 58, weight: .semibold),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.90),
+                .paragraphStyle: {
+                    let style = NSMutableParagraphStyle()
+                    style.lineSpacing = 24
+                    return style
+                }(),
+            ])
+            ("Слушай своё · Aria" as NSString).draw(at: CGPoint(x: 132, y: 1580), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 34, weight: .medium),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.62),
+            ])
+        }
+        guard let sceneWindow = UIApplication.shared.windows.first(where: { $0.isKeyWindow }),
+              let controller = sceneWindow.rootViewController else { return }
+        let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = controller.view
+        controller.present(sheet, animated: true)
+    }
+
+    func cachedAudioUrl(trackId: String) -> String? {
+        guard let file = cachedAudioFile(trackId: trackId), FileManager.default.fileExists(atPath: file.path) else { return nil }
+        return file.absoluteString
+    }
+
+    func cacheAudio(trackId: String, url: String) -> Bool {
+        guard let remote = URL(string: url), remote.scheme == "https",
+              let destination = cachedAudioFile(trackId: trackId) else { return false }
+        URLSession.shared.downloadTask(with: remote) { location, response, error in
+            guard error == nil, let location,
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            let manager = FileManager.default
+            do {
+                try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if manager.fileExists(atPath: destination.path) { try manager.removeItem(at: destination) }
+                try manager.moveItem(at: location, to: destination)
+            } catch { }
+        }.resume()
+        return true
+    }
+
+    func removeCachedAudio(trackId: String) -> Bool {
+        guard let file = cachedAudioFile(trackId: trackId) else { return false }
+        guard FileManager.default.fileExists(atPath: file.path) else { return true }
+        do { try FileManager.default.removeItem(at: file); return true }
+        catch { return false }
+    }
+
+    private func cachedAudioFile(trackId: String) -> URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        let safeID = String(trackId.filter { $0.isLetter || $0.isNumber })
+        guard !safeID.isEmpty else { return nil }
+        return base.appendingPathComponent("Aria/Audio", isDirectory: true).appendingPathComponent(safeID + ".mp3")
+    }
+
     func isPlaying() -> Bool { player.rate > 0 }
 
     func position() -> Double {

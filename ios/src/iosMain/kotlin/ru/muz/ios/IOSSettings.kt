@@ -30,6 +30,7 @@ internal fun IOSSettingsScreen(
     onChange: (AppSettings) -> Unit,
     account: String?,
     onBack: () -> Unit,
+    onExportCollection: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Root) }
@@ -141,6 +142,8 @@ internal fun IOSSettingsScreen(
                     }
                     SettingsPage.Account -> SettingsCard("Аккаунт и данные") {
                         Text(account ?: "Яндекс Музыка", modifier = Modifier.padding(16.dp))
+                        SettingsActionRow(Icons.Rounded.Info, "Экспорт коллекции CSV", "Сохранить таблицу треков",
+                            enabled = true, onClick = onExportCollection)
                         SettingsActionRow(Icons.Rounded.Logout, "Выйти из аккаунта", null, enabled = true, destructive = true, onClick = onSignOut)
                     }
                     SettingsPage.About -> SettingsCard("О приложении") {

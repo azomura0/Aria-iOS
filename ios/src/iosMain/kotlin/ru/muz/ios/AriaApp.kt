@@ -17,6 +17,11 @@ interface Platform {
     fun stopAudio()
     fun setSpeed(speed: Double)
     fun shareText(text: String)
+    fun shareFile(fileName: String, content: String)
+    fun shareStatsCard(title: String, details: String)
+    fun cachedAudioUrl(trackId: String): String?
+    fun cacheAudio(trackId: String, url: String): Boolean
+    fun removeCachedAudio(trackId: String): Boolean
 }
 
 fun makeAriaController(platform: Platform) = ComposeUIViewController {

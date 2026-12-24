@@ -256,7 +256,7 @@ private fun JsonObject.asTrack(): Track? {
     val artist = track.array("artists").orEmpty().mapNotNull { it.objectOrNull()?.string("name") }
         .joinToString(", ").ifBlank { "Неизвестный исполнитель" }
     val album = track.array("albums")?.firstOrNull().objectOrNull()
-    Track(
+    return Track(
         id, title, artist, (track.string("durationMs")?.toDoubleOrNull() ?: 0.0) / 1000,
         artworkUrl(track.string("coverUri") ?: album?.string("coverUri")), album?.string("title"), album?.string("id").orEmpty(),
     )

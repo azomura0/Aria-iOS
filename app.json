@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Aria iOS",
+    "slug": "aria-ios",
+    "version": "0.55.0",
+    "owner": "azomura",
+    "ios": {
+      "bundleIdentifier": "dev.otter920.wave6842"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4b3419ef-56ae-4c55-9219-c7e6b2702afa"
+      }
+    }
+  }
+}
