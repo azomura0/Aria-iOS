@@ -1,0 +1,53 @@
+name: Sync Android shared code
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Check the upstream project every day at 06:20 UTC.
+    - cron: "20 6 * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-android-shared
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the iOS fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out Android upstream
+        uses: actions/checkout@v4
+        with:
+          repository: Dev-Angel-7553/Aria-Android
+          path: upstream
+          fetch-depth: 1
+
+      - name: Sync shared Kotlin sources
+        shell: bash
+        run: |
+          rsync -a --delete upstream/app/src/main/shared/kotlin/ app/src/main/shared/kotlin/
+          printf '%s\n' "$(git -C upstream rev-parse HEAD)" > UPSTREAM_ANDROID_COMMIT
+
+      - name: Open or update a sync pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "Sync shared Kotlin from Aria Android"
+          title: "Sync shared Kotlin from Aria Android"
+          body: |
+            This pull request mirrors `app/src/main/shared/kotlin` from the official Android repository and records its source commit in `UPSTREAM_ANDROID_COMMIT`.
+
+            Review the iOS build before merging. Android-only changes and changes that need new iOS platform APIs still require an iOS port.
+          branch: automation/sync-android-shared
+          delete-branch: true
+          add-paths: |
+            app/src/main/shared/kotlin/**
+            UPSTREAM_ANDROID_COMMIT
