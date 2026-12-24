@@ -36,7 +36,6 @@ jobs:
   publish_github_release:
     name: Publish signed IPA to GitHub Releases
     needs: [build_ios]
-    if: ${{ env.GITHUB_RELEASE_TOKEN != '' }}
     environment: production
     steps:
       - name: Download signed IPA from EAS Build
@@ -62,7 +61,8 @@ jobs:
 
           token = os.environ.get("GITHUB_RELEASE_TOKEN", "")
           if not token:
-              raise SystemExit("Set GITHUB_RELEASE_TOKEN as a secret in the EAS production environment.")
+              print("GITHUB_RELEASE_TOKEN is not configured; IPA remains available in Expo EAS.")
+              raise SystemExit(0)
 
           repository = os.environ["GITHUB_REPOSITORY"]
           tag = os.environ["RELEASE_TAG"]
