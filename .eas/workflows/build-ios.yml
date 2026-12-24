@@ -4,12 +4,6 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths:
-      - "ios/**"
-      - "app/src/main/shared/kotlin/**"
-      - "gradle/wrapper/**"
-      - "gradlew"
-      - ".eas/workflows/build-ios.yml"
 
 jobs:
   build_ios:
@@ -38,3 +32,77 @@ jobs:
             fi
             cd ios
             xcodegen generate
+
+  publish_github_release:
+    name: Publish signed IPA to GitHub Releases
+    needs: [build_ios]
+    type: other
+    environment: production
+    steps:
+      - name: Download signed IPA from EAS Build
+        id: download_ipa
+        uses: eas/download_build
+        with:
+          build_id: ${{ needs.build_ios.outputs.build_id }}
+          extensions: [ipa]
+      - name: Create GitHub release and attach IPA
+        env:
+          GITHUB_REPOSITORY: azomura0/Aria-iOS
+          RELEASE_TAG: ios-build-${{ needs.build_ios.outputs.build_id }}
+          TARGET_COMMIT: ${{ needs.build_ios.outputs.git_commit_hash }}
+          IPA_PATH: ${{ steps.download_ipa.outputs.artifact_path }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ.get("GITHUB_RELEASE_TOKEN", "")
+          if not token:
+              raise SystemExit("Set GITHUB_RELEASE_TOKEN as a secret in the EAS production environment.")
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          target = os.environ.get("TARGET_COMMIT") or "main"
+          ipa_path = pathlib.Path(os.environ["IPA_PATH"])
+          if not ipa_path.is_file():
+              raise SystemExit(f"EAS IPA artifact not found: {ipa_path}")
+
+          api = f"https://api.github.com/repos/{repository}"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Aria-iOS-EAS-Release",
+          }
+          payload = json.dumps({
+              "tag_name": tag,
+              "target_commitish": target,
+              "name": f"Aria iOS {tag}",
+              "body": "Signed iOS IPA built by Expo EAS. Install on registered devices.",
+              "draft": False,
+              "prerelease": False,
+          }).encode()
+          request = urllib.request.Request(f"{api}/releases", data=payload, headers={**headers, "Content-Type": "application/json"}, method="POST")
+          try:
+              with urllib.request.urlopen(request) as response:
+                  release = json.load(response)
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"GitHub release creation failed ({error.code}): {error.read().decode(errors='replace')}")
+
+          upload_url = release["upload_url"].split("{", 1)[0]
+          query = urllib.parse.urlencode({"name": "Aria-iOS.ipa"})
+          upload_headers = {**headers, "Content-Type": "application/octet-stream"}
+          upload = urllib.request.Request(
+              f"{upload_url}?{query}",
+              data=ipa_path.read_bytes(),
+              headers=upload_headers,
+              method="POST",
+          )
+          with urllib.request.urlopen(upload) as response:
+              asset = json.load(response)
+          print(f"Published {asset['name']}: {asset['browser_download_url']}")
+          PY

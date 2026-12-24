@@ -14,11 +14,11 @@ Android и iOS компилируют общий Kotlin-код напрямую 
 
 ## Сборка
 
-Откройте **Actions → iOS IPA → Run workflow** и выберите ветку с iOS-кодом. При изменении iOS-кода в основной ветке сборка запускается автоматически. После успешной сборки основной ветки IPA появится в [Releases](../../releases/latest). Его также можно скачать как артефакт **Aria-iOS-unsigned** из запуска Actions.
+После подключения репозитория в Expo Workflows изменения в `main` запускают сборку подписанного IPA на EAS. Workflow публикует IPA в GitHub Releases. Для публикации добавьте в production environment проекта Expo секрет `GITHUB_RELEASE_TOKEN` — fine-grained GitHub token с правом Contents: read/write только для этого репозитория. Сборки и их статус видны в Expo Workflows и EAS Insights.
 
 Workflow **Sync Android shared code** ежедневно проверяет официальный репозиторий и открывает или обновляет pull request с изменениями из `app/src/main/shared/kotlin`. После проверки и слияния pull request workflow **iOS IPA** автоматически собирает IPA и публикует его в GitHub Releases. Это переносит общий Kotlin-код; Android-only экраны и функции с новыми платформенными API всё равно нужно адаптировать для iOS.
 
-Сборка IPA и её публикация сейчас выполняются GitHub Actions. Expo EAS Insights показывает статистику запусков Expo Workflows в панели проекта. Для статистики использования самого приложения Expo требует интеграцию React Native/Expo Insights; этот нативный Kotlin/Swift проект её не использует.
+Подпись выполняется сертификатом и provisioning profile, сохранёнными в Expo EAS. Expo Insights показывает состояние workflow-сборок. Метрики использования приложения через Expo Insights требуют React Native/Expo runtime; этот нативный Kotlin/Swift проект его не использует.
 
 Expo Updates не может обновлять интерфейс этого приложения по воздуху: оно не построено на React Native, а Compose/Kotlin и Swift-компоненты находятся внутри нативного IPA. Общие данные вроде текстов, баннеров или удалённой конфигурации можно получать с сервера, но новый экран и логика требуют новой сборки. Expo Updates подходит для совместимых JavaScript-обновлений в Expo/React Native и не заменяет нативную сборку.
 

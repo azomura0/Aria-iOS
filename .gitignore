@@ -17,3 +17,4 @@ certs/
 *.p8
 *.key
 *.pem
+node_modules/
