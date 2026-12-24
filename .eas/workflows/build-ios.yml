@@ -12,7 +12,6 @@ jobs:
     runs_on: macos-medium
     params:
       platform: ios
-      profile: preview
       builder: xcode
       distribution: internal
       app_identifier: dev.otter920.wave6842
