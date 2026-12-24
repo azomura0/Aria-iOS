@@ -29,3 +29,18 @@ targets:
         CODE_SIGNING_ALLOWED: YES
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/build/bin/iosArm64/releaseFramework"
         OTHER_LDFLAGS: "$(inherited) -framework AriaKit -lsqlite3"
+schemes:
+  AriaIOS:
+    build:
+      targets:
+        AriaIOS: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
