@@ -37,7 +37,6 @@ jobs:
     name: Publish signed IPA to GitHub Releases
     needs: [build_ios]
     if: ${{ env.GITHUB_RELEASE_TOKEN != '' }}
-    type: other
     environment: production
     steps:
       - name: Download signed IPA from EAS Build
